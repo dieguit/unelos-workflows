@@ -4197,7 +4197,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-native"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "assert_fs",
  "camino",
@@ -4867,7 +4867,7 @@ dependencies = [
 
 [[package]]
 name = "unelos-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "assert_cmd",
  "assert_fs",
@@ -4887,7 +4887,7 @@ dependencies = [
 
 [[package]]
 name = "unelos-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "assert_fs",
  "camino",
