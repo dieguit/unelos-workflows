@@ -711,6 +711,8 @@ pub struct WorkflowNode {
     pub workflow: String,
     pub inputs: IndexMap<String, String>,
     pub outputs: IndexMap<String, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub context: Vec<String>,
     pub next: Transition,
 }
 
@@ -723,6 +725,8 @@ struct WorkflowNodeWire {
     inputs: IndexMap<String, String>,
     #[serde(default, deserialize_with = "strict_string_map")]
     outputs: IndexMap<String, String>,
+    #[serde(default, deserialize_with = "strict_strings")]
+    context: Vec<String>,
     next: Transition,
 }
 
@@ -732,6 +736,7 @@ impl From<WorkflowNodeWire> for WorkflowNode {
             workflow: raw.workflow,
             inputs: raw.inputs,
             outputs: raw.outputs,
+            context: raw.context,
             next: raw.next,
         }
     }

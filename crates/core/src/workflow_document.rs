@@ -62,6 +62,8 @@ pub struct StepCall {
     pub workflow: String,
     pub inputs: indexmap::IndexMap<String, String>,
     pub outputs: indexmap::IndexMap<String, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub context: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -403,12 +405,13 @@ pub(crate) fn graph_document(
                 }
                 crate::NodeDefinition::Workflow(call) => {
                     step.routes = routes(&call.next);
-                    step.inputs = call.inputs.values().cloned().collect();
+                    step.inputs = call.inputs.values().chain(&call.context).cloned().collect();
                     step.outputs = call.outputs.values().cloned().collect();
                     step.call = Some(StepCall {
                         workflow: call.workflow.clone(),
                         inputs: call.inputs.clone(),
                         outputs: call.outputs.clone(),
+                        context: call.context.clone(),
                     });
                     "workflow"
                 }
@@ -537,6 +540,11 @@ fn candidate(
                     (!map.is_empty()).then(|| serde_yaml_ng::to_value(map).unwrap()),
                 );
             }
+            set_optional(
+                &mut node,
+                "context",
+                (!call.context.is_empty()).then(|| serde_yaml_ng::to_value(&call.context).unwrap()),
+            );
         }
         if step.kind != "end" {
             let next = if step.routes.is_empty() {

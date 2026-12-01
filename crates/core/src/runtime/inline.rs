@@ -191,6 +191,7 @@ fn synthesize(
                     workflow: workflow.clone(),
                     inputs: bindings,
                     outputs: IndexMap::new(),
+                    context: Vec::new(),
                     next: Transition::Outcomes(routes),
                 })
             }

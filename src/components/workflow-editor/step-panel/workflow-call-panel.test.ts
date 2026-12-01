@@ -19,3 +19,10 @@ test("call map edits keep producer and consumer lists synchronized", () => {
     .toMatchObject({ inputs: [], outputs: [], routes: step.routes })
   expect(step.inputs).toEqual(["old.md"])
 })
+
+test("context artifacts count as step inputs", () => {
+  const step = { id: "fix", kind: "workflow", inputs: [], outputs: [], routes: [] } as unknown as WorkflowStep
+  const call = { workflow: "child", inputs: { "brief.md": "plan.md" }, outputs: {}, context: ["triage.md"] }
+  expect(withCall(step, call).inputs).toEqual(["plan.md", "triage.md"])
+  expect(withCall(step, { ...call, context: undefined }).inputs).toEqual(["plan.md"])
+})

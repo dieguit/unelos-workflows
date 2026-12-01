@@ -434,3 +434,45 @@ fn rejects_unknown_parent_target_for_single_next() {
     assert_eq!(e.field, "nodes.frontend.next");
     assert!(e.cause.contains("nonexistent"), "{e}");
 }
+
+#[test]
+fn context_reaches_only_the_child_start_step() {
+    let parent = PARENT
+        .replace(
+            "outputs: [plan.md], next: frontend",
+            "outputs: [plan.md, triage.md], next: frontend",
+        )
+        .replace(
+            "outputs: {report.md: frontend-report.md}, next",
+            "outputs: {report.md: frontend-report.md}, context: [triage.md, plan.md], next",
+        );
+    let (_temp, root) = project(&[("parent", &parent), ("child", CHILD)]);
+    let p = load_project(&root, "parent").unwrap();
+    let NodeDefinition::Task(design) = &p.workflow.nodes["frontend/design"] else {
+        panic!()
+    };
+    assert_eq!(design.inputs, ["plan.md", "triage.md"]);
+    let NodeDefinition::HumanGate(approve) = &p.workflow.nodes["frontend/approve"] else {
+        panic!()
+    };
+    assert_eq!(approve.inputs, ["frontend/design.md"]);
+    let p = load_project(&root, "child").unwrap();
+    let NodeDefinition::Task(design) = &p.workflow.nodes["design"] else {
+        panic!()
+    };
+    assert_eq!(design.inputs, ["brief.md"], "standalone child is unchanged");
+}
+
+#[test]
+fn context_must_name_a_parent_artifact() {
+    let parent = PARENT.replace(
+        "outputs: {report.md: frontend-report.md}, next",
+        "outputs: {report.md: frontend-report.md}, context: [missing.md], next",
+    );
+    let (_temp, root) = project(&[("parent", &parent), ("child", CHILD)]);
+    let ProjectLoadError::Validation(e) = load_project(&root, "parent").unwrap_err() else {
+        panic!()
+    };
+    assert_eq!(e.field, "nodes.frontend.context");
+    assert!(e.cause.contains("missing.md"), "{e}");
+}

@@ -23,7 +23,7 @@ export type WorkflowSummary = {
   problem: string | null
 }
 export type WorkflowSettings = { name: string; description: string | null; start: string; inputs: string[] }
-export type StepCall = { workflow: string; inputs: Record<string, string>; outputs: Record<string, string> }
+export type StepCall = { workflow: string; inputs: Record<string, string>; outputs: Record<string, string>; context?: string[] }
 export type WorkflowRoute = { outcome: string | null; target: string }
 export type WorkflowWorker = { task: StepTask; agent: string }
 export type StepTask = { source: "inline" | "named"; id: string | null; description: string | null; instructions: string; skills: string[]; outcomes: string[] }
