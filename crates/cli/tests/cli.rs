@@ -26,7 +26,10 @@ fn help_identifies_cli() {
 fn version_identifies_cli() {
     let output = command().arg("--version").output().unwrap();
     assert!(output.status.success());
-    assert_eq!(output.stdout, b"unelos 0.1.0\n");
+    assert_eq!(
+        output.stdout,
+        format!("unelos {}\n", env!("CARGO_PKG_VERSION")).as_bytes()
+    );
     assert!(output.stderr.is_empty());
 }
 
