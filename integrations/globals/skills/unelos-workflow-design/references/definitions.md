@@ -122,7 +122,12 @@ frontend:
   inputs: {brief.md: plan.md}               # child input <- parent artifact
   outputs: {report.md: frontend-report.md}  # child output -> parent artifact
   next: {done: review, abandoned: plan}     # child end-node IDs become outcomes
+  context: [triage.md]                      # optional: extra parent artifacts for the child's first step
 ```
+
+`context` hands parent artifacts to a child that does not declare them as
+inputs, so the child still runs on its own. Only the child's first step gets
+them; it should carry what matters into its own outputs.
 
 ### End
 

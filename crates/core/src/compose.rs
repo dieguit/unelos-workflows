@@ -56,7 +56,7 @@ fn artifacts(node: &NodeDefinition) -> (Vec<String>, Vec<String>) {
         NodeDefinition::Parallel(n) => (n.inputs.clone(), n.outputs.clone()),
         NodeDefinition::HumanGate(n) => (n.inputs.clone(), vec![]),
         NodeDefinition::Workflow(n) => (
-            n.inputs.values().cloned().collect(),
+            n.inputs.values().chain(&n.context).cloned().collect(),
             n.outputs.values().cloned().collect(),
         ),
         NodeDefinition::End => (vec![], vec![]),
@@ -261,12 +261,13 @@ fn expand_inner(
             .chain(root.nodes.values().flat_map(|n| artifacts(n).1))
             .chain(nodes.values().flat_map(|n| artifacts(n).1))
             .collect();
-        for name in call.inputs.values() {
+        let bound = call.inputs.values().map(|n| ("inputs", n));
+        for (field, name) in bound.chain(call.context.iter().map(|n| ("context", n))) {
             if !available.contains(name) {
                 return Err(error(
                     source,
                     id,
-                    "inputs",
+                    field,
                     format!("no parent producer or declared input for {name:?}"),
                 ));
             }
@@ -300,6 +301,10 @@ fn expand_inner(
                 NodeDefinition::HumanGate(n) => &mut n.inputs,
                 _ => unreachable!(),
             };
+            // Context goes to the child's first step only; later steps read what it writes.
+            if n == child.start {
+                inputs.extend(call.context.iter().cloned());
+            }
             let mut seen = BTreeSet::new();
             inputs.retain(|name| seen.insert(name.clone()));
             let scoped = format!("{id}/{n}");

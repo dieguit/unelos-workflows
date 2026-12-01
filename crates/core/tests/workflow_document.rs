@@ -661,6 +661,29 @@ fn workflow_step_round_trips() {
 }
 
 #[test]
+fn workflow_step_context_round_trips() {
+    let (_temp, root) = workflow_call_fixture();
+    let mut json = serde_json::to_value(draft(get_workflow(&root, "composite").unwrap())).unwrap();
+    json["steps"][0]["call"]["context"] = serde_json::json!(["plan.md"]);
+    save_workflow(&root, "composite", &serde_json::from_value(json).unwrap()).unwrap();
+    let text = fs::read_to_string(root.join(".unelos/workflows/composite.yaml")).unwrap();
+    let parsed = unelos_core::parse_workflow_definition("composite", &text).unwrap();
+    let unelos_core::NodeDefinition::Workflow(call) = &parsed.nodes["frontend"] else {
+        panic!("expected workflow call");
+    };
+    assert_eq!(call.context, ["plan.md"]);
+    let loaded = get_workflow(&root, "composite").unwrap();
+    assert_eq!(loaded.steps[0].call.as_ref().unwrap().context, ["plan.md"]);
+
+    let mut json = serde_json::to_value(draft(loaded)).unwrap();
+    json["steps"][0]["call"]["context"] = serde_json::json!([]);
+    save_workflow(&root, "composite", &serde_json::from_value(json).unwrap()).unwrap();
+    let text = fs::read_to_string(root.join(".unelos/workflows/composite.yaml")).unwrap();
+    let yaml: serde_yaml_ng::Value = serde_yaml_ng::from_str(&text).unwrap();
+    assert!(yaml["nodes"]["frontend"].get("context").is_none());
+}
+
+#[test]
 fn workflow_step_issue_attached() {
     let (_temp, root) = workflow_call_fixture();
     let mut json = serde_json::to_value(draft(get_workflow(&root, "composite").unwrap())).unwrap();

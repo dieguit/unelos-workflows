@@ -13,7 +13,7 @@ import { NameField } from "./basic-fields"
 import { RoutesSection } from "./route-sections"
 
 export const withCall = (step: WorkflowStep, call: StepCall): WorkflowStep => ({
-  ...step, call, inputs: Object.values(call.inputs), outputs: Object.values(call.outputs),
+  ...step, call, inputs: [...Object.values(call.inputs), ...(call.context ?? [])], outputs: Object.values(call.outputs),
 })
 
 export function WorkflowCallPanel({
@@ -65,6 +65,8 @@ export function WorkflowCallPanel({
   const contract = child && child.id === stripGlobal(workflow) ? childContract(child) : undefined
   const call = step.call ?? { workflow, inputs: {}, outputs: {} }
   const update = (next: StepCall) => form.setFieldValue(`steps[${index}]`, withCall(form.state.values.steps[index], next))
+  const context = call.context ?? []
+  const setContext = (next: string[]) => update({ ...call, context: next.length ? next : undefined })
   const options = [...new Set([...draft.inputs, ...producers(draft.steps, index).map((p) => p.artifact)])]
   const available = callableWorkflows(current, summaries ?? [])
   return <>
@@ -75,7 +77,7 @@ export function WorkflowCallPanel({
       <Section label="Workflow">
         <select aria-label="Called workflow" className="h-8 w-full rounded-md border bg-background px-2 text-sm" value={workflow} disabled={!summaries} onChange={(e) => {
           setError(undefined)
-          update({ workflow: e.target.value, inputs: {}, outputs: {} })
+          update({ workflow: e.target.value, inputs: {}, outputs: {}, context: call.context })
           form.setFieldValue(`steps[${index}].routes`, [])
         }}>
           <option value="">Select workflow</option>
@@ -101,6 +103,17 @@ export function WorkflowCallPanel({
               </label>
             )
           })}
+        </Section>
+        <Section label="Context (optional)">
+          <p className="text-xs text-muted-foreground">Extra parent artifacts for the child's first step.</p>
+          {context.map((name) => <div key={name} className="flex items-center gap-1">
+            <select aria-label={`Context artifact ${name}`} className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-xs" value={name} onChange={(e) => setContext(context.map((item) => item === name ? e.target.value : item))}>
+              {!options.includes(name) && <option value={name}>{name} (unavailable)</option>}
+              {options.filter((option) => option === name || !context.includes(option)).map((option) => <option key={option} value={option}>{option}</option>)}
+            </select>
+            <RemoveButton label={`Remove context ${name}`} onClick={() => setContext(context.filter((item) => item !== name))} />
+          </div>)}
+          {options.some((option) => !context.includes(option)) && <InlineAdd label="Add context" onClick={() => setContext([...context, options.find((option) => !context.includes(option))!])} />}
         </Section>
         <Section label="Outputs">
           {Object.entries(call.outputs).map(([artifact, exposed]) => <div key={artifact} className="flex items-center gap-1">
