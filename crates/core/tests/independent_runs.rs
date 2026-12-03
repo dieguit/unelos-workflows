@@ -3,6 +3,7 @@ use camino::{Utf8Path, Utf8PathBuf};
 use unelos_core::*;
 
 fn fixture() -> (TempDir, Utf8PathBuf) {
+    support::isolate_config();
     let temp = TempDir::new().unwrap();
     let root = Utf8Path::from_path(temp.path()).unwrap().to_owned();
     install_workflow(
@@ -22,7 +23,10 @@ fn independent_unfinished_runs_do_not_redirect_reads_or_writes() {
     let (_temp, root) = fixture();
     let a = start_workflow(&root, "simple-plan-execute-review", Some("first-run")).unwrap();
     let b = start_workflow(&root, "simple-plan-execute-review", Some("second-run")).unwrap();
-    let b_path = root.join(".unelos/runs").join(&b.run_id).join("state.json");
+    let b_path = unelos_core::runs_dir()
+        .unwrap()
+        .join(&b.run_id)
+        .join("state.json");
     let before_b = std::fs::read(&b_path).unwrap();
     assert_eq!(status(&root, &a.run_id).unwrap(), a);
     assert_eq!(status(&root, &b.run_id).unwrap(), b);
@@ -33,7 +37,7 @@ fn independent_unfinished_runs_do_not_redirect_reads_or_writes() {
     complete_node(&root, &a.run_id, "interview", None).unwrap();
     assert_eq!(std::fs::read(&b_path).unwrap(), before_b);
     assert_eq!(status(&root, &b.run_id).unwrap(), b);
-    assert_eq!(list_runs(&root).unwrap().len(), 2);
+    assert_eq!(list_runs().unwrap().len(), 2);
     assert!(!root.join(".unelos/active-run").exists());
 }
 
@@ -54,7 +58,7 @@ fn simultaneous_starts_allocate_distinct_ids() {
         .collect();
     let runs: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
     assert_ne!(runs[0].run_id, runs[1].run_id);
-    assert_eq!(list_runs(&root).unwrap().len(), 2);
+    assert_eq!(list_runs().unwrap().len(), 2);
 }
 
 #[test]
@@ -63,13 +67,24 @@ fn rename_keeps_identity_and_ignores_obsolete_pointer() {
     let a = start_workflow(&root, "simple-plan-execute-review", Some("first-run")).unwrap();
     let b = start_workflow(&root, "simple-plan-execute-review", Some("second-run")).unwrap();
     std::fs::write(root.join(".unelos/active-run"), "../invalid-old-pointer").unwrap();
-    let before_b =
-        std::fs::read(root.join(".unelos/runs").join(&b.run_id).join("state.json")).unwrap();
+    let before_b = std::fs::read(
+        unelos_core::runs_dir()
+            .unwrap()
+            .join(&b.run_id)
+            .join("state.json"),
+    )
+    .unwrap();
     rename_run(&root, &a.run_id, "renamed-first").unwrap();
     assert_eq!(status(&root, &a.run_id).unwrap().name, "renamed-first");
     assert_eq!(status(&root, &b.run_id).unwrap(), b);
     assert_eq!(
-        std::fs::read(root.join(".unelos/runs").join(&b.run_id).join("state.json")).unwrap(),
+        std::fs::read(
+            unelos_core::runs_dir()
+                .unwrap()
+                .join(&b.run_id)
+                .join("state.json")
+        )
+        .unwrap(),
         before_b
     );
     assert_eq!(
@@ -83,12 +98,12 @@ fn cross_run_callback_with_same_task_label_never_writes_either_run() {
     let (_temp, root) = fixture();
     let a = execution_start(&root, "simple-plan-execute-review", Some("first-run"), "").unwrap();
     let b = execution_start(&root, "simple-plan-execute-review", Some("second-run"), "").unwrap();
-    let a_path = root
-        .join(".unelos/runs")
+    let a_path = unelos_core::runs_dir()
+        .unwrap()
         .join(a.run_id.as_deref().unwrap())
         .join("state.json");
-    let b_path = root
-        .join(".unelos/runs")
+    let b_path = unelos_core::runs_dir()
+        .unwrap()
         .join(b.run_id.as_deref().unwrap())
         .join("state.json");
     let before = (
@@ -124,15 +139,15 @@ fn duplicate_persisted_ids_fail_lookup_and_discovery() {
     let (_temp, root) = fixture();
     let a = start_workflow(&root, "simple-plan-execute-review", Some("first-run")).unwrap();
     let b = start_workflow(&root, "simple-plan-execute-review", Some("second-run")).unwrap();
-    let path = root.join(".unelos/runs").join(&b.run_id).join("state.json");
+    let path = unelos_core::runs_dir()
+        .unwrap()
+        .join(&b.run_id)
+        .join("state.json");
     let mut saved: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     saved["runId"] = a.run_id.clone().into();
     std::fs::write(&path, serde_json::to_vec(&saved).unwrap()).unwrap();
-    assert!(matches!(
-        list_runs(&root),
-        Err(RuntimeError::InvalidState(_))
-    ));
+    assert!(matches!(list_runs(), Err(RuntimeError::InvalidState(_))));
     assert!(matches!(
         status(&root, &a.run_id),
         Err(RuntimeError::InvalidState(_))
@@ -158,7 +173,10 @@ fn corrupted_sibling_is_not_silently_skipped_for_a_valid_target() {
         let (_temp, root) = fixture();
         let a = start_workflow(&root, "simple-plan-execute-review", Some("first-run")).unwrap();
         let b = start_workflow(&root, "simple-plan-execute-review", Some("second-run")).unwrap();
-        let path = root.join(".unelos/runs").join(&b.run_id).join("state.json");
+        let path = unelos_core::runs_dir()
+            .unwrap()
+            .join(&b.run_id)
+            .join("state.json");
         match corruption {
             "missing" => std::fs::remove_file(&path).unwrap(),
             "json" => std::fs::write(&path, "{").unwrap(),
@@ -170,10 +188,12 @@ fn corrupted_sibling_is_not_silently_skipped_for_a_valid_target() {
             }
             _ => unreachable!(),
         }
-        assert!(list_runs(&root).is_err(), "accepted {corruption}");
+        assert!(list_runs().is_err(), "accepted {corruption}");
         assert!(
             status(&root, &a.run_id).is_err(),
             "selected past {corruption}"
         );
     }
 }
+
+mod support;

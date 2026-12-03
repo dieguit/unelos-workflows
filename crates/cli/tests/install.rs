@@ -473,6 +473,7 @@ fn unsafe_native_destination_does_not_partially_import_a_workflow() {
 
 #[test]
 fn profile_regeneration_preserves_authoring_and_active_run_bytes() {
+    support::config_dir();
     let target = TempDir::new().unwrap();
     let source = source();
     assert!(install(&target, Some(&source), "v2").status.success());
@@ -489,7 +490,7 @@ fn profile_regeneration_preserves_authoring_and_active_run_bytes() {
         ])
         .assert()
         .success();
-    let state = target.path().join(".unelos/runs/r-000001/state.json");
+    let state = support::runs_dir().join("r-000001/state.json");
     let authoring = target.path().join(".unelos/project.yaml");
     let state_before = fs::read(&state).unwrap();
     let authoring_before = fs::read(&authoring).unwrap();
@@ -620,3 +621,5 @@ fn invalid_metadata_cannot_silently_disable_native_generation() {
             .exists());
     }
 }
+
+mod support;

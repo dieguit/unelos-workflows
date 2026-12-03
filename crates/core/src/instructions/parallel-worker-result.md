@@ -1,7 +1,7 @@
 ## Rules
 - Read every input, the feedback and existing outputs before acting.
 - If something essential is missing, return NEEDS_CONTEXT. Never guess requirements.
-- Do not edit .unelos state or the run ledger, talk to the user, decide gates, or choose the next step.
+- Do not edit Unelos run state (state.json) or the run ledger, talk to the user, decide gates, or choose the next step.
 - Write only your report; never edit the aggregate outputs or contact sibling workers.
 - A FINISHED result without every output written is rejected.
 

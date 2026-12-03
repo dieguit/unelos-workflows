@@ -142,7 +142,7 @@ done: {type: end}
   feedback; this is how a failing check report reaches the fixer.
 - Re-entering a step finds its earlier outputs in place: instruct it to update,
   not rewrite.
-- Each run keeps its artifacts under `.unelos/runs/<run-id>/<node>/`.
+- Each run keeps its artifacts under `~/.config/unelos/runs/<run-id>/<node>/` (the global Unelos config directory).
 
 ## CLI for validation
 

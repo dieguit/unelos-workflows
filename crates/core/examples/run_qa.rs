@@ -77,10 +77,20 @@ mod tests {
         .unwrap();
         confirm_outputs(&root, "task-3").unwrap();
         complete(&root, "gate-loop", "task-3", None, None).unwrap();
-        let before_stale = fs::read(root.join(".unelos/runs/gate-loop/state.json")).unwrap();
+        let before_stale = fs::read(
+            unelos_core::runs_dir()
+                .unwrap()
+                .join("gate-loop/state.json"),
+        )
+        .unwrap();
         assert!(approve(&root, "gate-loop", "gate-2").is_err());
         assert_eq!(
-            fs::read(root.join(".unelos/runs/gate-loop/state.json")).unwrap(),
+            fs::read(
+                unelos_core::runs_dir()
+                    .unwrap()
+                    .join("gate-loop/state.json")
+            )
+            .unwrap(),
             before_stale
         );
 
@@ -232,7 +242,9 @@ mod tests {
         };
         fs::write(&plan.outputs[0].path, "confirmed plan").unwrap();
         confirm_outputs(&root, "task-1").unwrap();
-        let state_path = root.join(".unelos/runs/bindings-demo/state.json");
+        let state_path = unelos_core::runs_dir()
+            .unwrap()
+            .join("bindings-demo/state.json");
         let before = fs::read(&state_path).unwrap();
 
         let result = bindings_demo(&root).unwrap();
@@ -258,15 +270,17 @@ mod tests {
             .unwrap()
             .to_owned();
         fs::create_dir_all(&outside).unwrap();
-        let runs = root.join(".unelos/runs");
+        let runs = unelos_core::runs_dir().unwrap();
         fs::create_dir_all(&runs).unwrap();
         symlink(&outside, runs.join("demo-run")).unwrap();
         let candidate = candidate_state(
             "demo-run",
-            root.join(".unelos/runs/demo-run/implement/report.md"),
+            unelos_core::runs_dir()
+                .unwrap()
+                .join("demo-run/implement/report.md"),
         );
 
-        assert!(write_candidate_outputs(&root, &candidate).is_err());
+        assert!(write_candidate_outputs(&candidate).is_err());
         assert!(!outside.join("implement/report.md").exists());
     }
 
@@ -274,12 +288,12 @@ mod tests {
     fn candidate_writer_rejects_non_directory_run_root() {
         let temp = TempDir::new().unwrap();
         let root = Utf8Path::from_path(temp.path()).unwrap().to_owned();
-        let run_dir = root.join(".unelos/runs/demo-run");
+        let run_dir = unelos_core::runs_dir().unwrap().join("demo-run");
         fs::create_dir_all(run_dir.parent().unwrap()).unwrap();
         fs::write(&run_dir, "leave unchanged").unwrap();
         let candidate = candidate_state("demo-run", run_dir.join("implement/report.md"));
 
-        assert!(write_candidate_outputs(&root, &candidate).is_err());
+        assert!(write_candidate_outputs(&candidate).is_err());
         assert_eq!(fs::read(&run_dir).unwrap(), b"leave unchanged");
     }
 
@@ -428,8 +442,8 @@ fn bindings_demo(
         return Err("bindings-demo requires the active implement-feature plan".into());
     }
     verify_outputs(root, run_id, &plan.execution_id)?;
-    let state_path = root
-        .join(".unelos/runs")
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
         .join(&active.name)
         .join("state.json");
     let persisted_before = fs::read(&state_path)?;
@@ -442,7 +456,7 @@ fn bindings_demo(
         reason: None,
     });
     let implementation = prepare_work(&project, &synthetic, "implement", None)?;
-    write_candidate_outputs(root, &implementation)?;
+    write_candidate_outputs(&implementation)?;
     let implementation_id = current_execution_id(&implementation)?;
     let implementation_path = current_output_path(&implementation)?;
 
@@ -453,7 +467,7 @@ fn bindings_demo(
         reason: None,
     });
     let review = prepare_work(&project, &synthetic, "review", None)?;
-    write_candidate_outputs(root, &review)?;
+    write_candidate_outputs(&review)?;
     let review_id = current_execution_id(&review)?;
     let feedback = TransitionFeedback {
         source_node_id: "review".into(),
@@ -477,8 +491,8 @@ fn bindings_demo(
     if correction_record.confirmed_execution_id.is_some() {
         return Err("re-entry unexpectedly retained output confirmation".into());
     }
-    write_candidate_outputs(root, &correction)?;
-    let stale_output_rejected = verify_work_outputs(root, &correction, &implementation_id).is_err();
+    write_candidate_outputs(&correction)?;
+    let stale_output_rejected = verify_work_outputs(&correction, &implementation_id).is_err();
     let feedback_preserved = correction_record.feedback.as_ref() == Some(&feedback);
     let state_unchanged = fs::read(&state_path)? == persisted_before;
     if implementation_path != correction_path
@@ -525,10 +539,9 @@ fn current_output_path(state: &unelos_core::RunState) -> Result<camino::Utf8Path
 }
 
 fn write_candidate_outputs(
-    root: &Utf8Path,
     state: &unelos_core::RunState,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let run_dir = root.join(".unelos/runs").join(&state.name);
+    let run_dir = unelos_core::runs_dir().unwrap().join(&state.name);
     let metadata = fs::symlink_metadata(&run_dir)?;
     if !metadata.is_dir() || metadata.file_type().is_symlink() {
         return Err(format!("unsafe demonstration run directory: {run_dir}").into());

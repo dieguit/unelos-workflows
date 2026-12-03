@@ -225,6 +225,7 @@ fn session_start_is_read_only_and_recovers_bound_run() {
         "simple-plan-execute-review",
     )
     .unwrap();
+    std::env::set_var("UNELOS_CONFIG_DIR", &config);
     let service = unelos_core::session_binding::SessionService::new(config.clone());
     let context = unelos_core::session_binding::SessionContext {
         harness: "claude".into(),

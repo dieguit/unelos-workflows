@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { useRouteContext } from "@tanstack/react-router"
 import { HourglassIcon, Loader2Icon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -11,6 +12,7 @@ import {
   ListTable,
   Truncated,
 } from "@/components/list-table"
+import { shortPath } from "@/lib/projects"
 import { humanize } from "@/lib/step-edit"
 import { formatTime } from "../-lib/format"
 import type { RunListItem } from "../-lib/runs-api"
@@ -40,10 +42,12 @@ export function RunsTable({
   onOpen: (runId: string) => void
   actions: (run: RunListItem) => ReactNode
 }) {
+  const { home } = useRouteContext({ from: "__root__" }).projectState
   return (
     <ListTable>
       <ListHeader>
         <ListHead className="w-70">Name</ListHead>
+        <ListHead>Folder</ListHead>
         <ListHead>Workflow</ListHead>
         {!finished && <ListHead>Current step</ListHead>}
         {!finished && <ListHead className="w-28">Status</ListHead>}
@@ -68,6 +72,11 @@ export function RunsTable({
           >
             <ListCell>
               <ListPrimary title={r.name} subtitle={r.runId} />
+            </ListCell>
+            <ListCell className="text-foreground-dim">
+              <span className="block truncate" title={r.projectRoot}>
+                {shortPath(r.projectRoot, home)}
+              </span>
             </ListCell>
             <ListCell className="text-foreground-dim">
               <Truncated text={r.workflowName} />

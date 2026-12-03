@@ -27,7 +27,6 @@ export const sections = [
   { id: "skills", label: "Skills", icon: BookOpenIcon },
   { id: "tasks", label: "Tasks", icon: ListTodoIcon },
   { id: "mcps", label: "MCPs", icon: CableIcon },
-  { id: "runs", label: "Runs", icon: HistoryIcon },
   { id: "settings", label: "Project settings", icon: SettingsIcon },
 ] as const
 
@@ -157,6 +156,10 @@ export function AppSidebar() {
         <Link to="/global-skills" data-section="global-skills" className={linkClass}>
           <BookOpenIcon aria-hidden="true" className={iconClass} />
           Global skills
+        </Link>
+        <Link to="/global-runs" data-section="global-runs" className={linkClass}>
+          <HistoryIcon aria-hidden="true" className={iconClass} />
+          Runs
         </Link>
       </nav>
       <footer className="mt-auto flex flex-col gap-0.5 border-t pt-2">

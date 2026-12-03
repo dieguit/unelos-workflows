@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link, useNavigate, useRouteContext } from "@tanstack/react-router"
 import {
   ArrowLeftIcon,
   HourglassIcon,
@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { FlowPane } from "@/components/flow/flow-pane"
 import { FlowToolbar } from "@/components/flow/flow-toolbar"
 import { humanize } from "@/lib/step-edit"
-import type { WorkflowDocument } from "@/lib/projects"
+import { shortPath, type WorkflowDocument } from "@/lib/projects"
 import {
   executionsByNode,
   missingNodes,
@@ -57,28 +57,28 @@ function RunStatus({ current }: { current: RunState["current"] }) {
 }
 
 /** Workflow is loaded once; `undefined` while loading, `null` when it cannot be read. */
-function useWorkflow(root: string, runId: string) {
+function useWorkflow(runId: string) {
   const [state, setState] = useState<{
     key: string
     doc: WorkflowDocument | null
   }>()
-  const key = `${root}:${runId}`
   useEffect(() => {
     let active = true
-    getRunWorkflow(root, runId).then(
-      (doc) => active && setState({ key, doc }),
-      () => active && setState({ key, doc: null })
+    getRunWorkflow(runId).then(
+      (doc) => active && setState({ key: runId, doc }),
+      () => active && setState({ key: runId, doc: null })
     )
     return () => {
       active = false
     }
-  }, [root, runId, key])
-  return state?.key === key ? state.doc : undefined
+  }, [runId])
+  return state?.key === runId ? state.doc : undefined
 }
 
-export function RunView({ root, run }: { root: string; run: RunState }) {
+export function RunView({ run }: { run: RunState }) {
   const navigate = useNavigate()
-  const workflow = useWorkflow(root, run.runId)
+  const { home } = useRouteContext({ from: "__root__" }).projectState
+  const workflow = useWorkflow(run.runId)
   const [selected, setSelected] = useState<string>()
   const [artifact, setArtifact] = useState<ArtifactReference>()
   const executions = useMemo(() => executionsByNode(run), [run])
@@ -97,7 +97,7 @@ export function RunView({ root, run }: { root: string; run: RunState }) {
     <div className="-mx-8 -mt-6 -mb-8 flex h-[calc(100%+3.5rem)] min-h-0 flex-col">
       <header className="flex min-h-14 shrink-0 items-center gap-3 overflow-x-auto border-b px-3 py-2">
         <Link
-          to="/runs"
+          to="/global-runs"
           className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2.5 text-sm hover:bg-accent"
         >
           <ArrowLeftIcon className="size-4" aria-hidden="true" /> Runs
@@ -108,6 +108,12 @@ export function RunView({ root, run }: { root: string; run: RunState }) {
             <h1 className="truncate text-lg font-semibold">{run.name}</h1>
             <span className="truncate font-mono text-xs text-muted-foreground">
               {run.workflowName}
+            </span>
+            <span
+              className="truncate font-mono text-xs text-muted-foreground"
+              title={run.projectRoot}
+            >
+              {shortPath(run.projectRoot, home)}
             </span>
           </div>
           {run.request && (
@@ -124,8 +130,8 @@ export function RunView({ root, run }: { root: string; run: RunState }) {
         <DeleteRunButton
           name={run.name}
           onDelete={async () => {
-            await deleteRun(root, run.runId)
-            await navigate({ to: "/runs" })
+            await deleteRun(run.runId)
+            await navigate({ to: "/global-runs" })
           }}
         />
       </header>
@@ -133,7 +139,6 @@ export function RunView({ root, run }: { root: string; run: RunState }) {
         {artifact ? (
           <ArtifactViewer
             key={artifact.path}
-            root={root}
             runId={run.runId}
             artifact={artifact}
             onClose={() => setArtifact(undefined)}

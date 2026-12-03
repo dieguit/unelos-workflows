@@ -31,6 +31,8 @@ export type RunState = {
   runId: string
   name: string
   workflowName: string
+  /** Canonical folder of the project the run belongs to. */
+  projectRoot: string
   request: string
   current: CurrentWork
   history: CompletedExecution[]
@@ -45,18 +47,16 @@ export type RunListItem = {
   workflowName: string
   status: "running" | "waiting" | "finished"
   nodeId: string
+  projectRoot: string
   startedAt?: number | null
   updatedAt?: number | null
 }
 
-export const listRuns = (root: string) =>
-  trackedInvoke<RunListItem[]>("list_runs", { root })
-export const getRun = (root: string, runId: string) =>
-  trackedInvoke<RunState>("get_run", { root, runId })
-export const getRunWorkflow = (root: string, runId: string) =>
-  trackedInvoke<WorkflowDocument>("get_run_workflow", { root, runId })
-export const deleteRun = (root: string, runId: string) =>
-  trackedInvoke<void>("delete_run", { root, runId })
+export const listRuns = () => trackedInvoke<RunListItem[]>("list_runs")
+export const getRun = (runId: string) => trackedInvoke<RunState>("get_run", { runId })
+export const getRunWorkflow = (runId: string) =>
+  trackedInvoke<WorkflowDocument>("get_run_workflow", { runId })
+export const deleteRun = (runId: string) => trackedInvoke<void>("delete_run", { runId })
 /** Only paths referenced by the run's own state are readable. */
-export const readRunArtifact = (root: string, runId: string, path: string) =>
-  trackedInvoke<string>("read_run_artifact", { root, runId, path })
+export const readRunArtifact = (runId: string, path: string) =>
+  trackedInvoke<string>("read_run_artifact", { runId, path })

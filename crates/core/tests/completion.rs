@@ -4,6 +4,7 @@ use std::fs;
 use unelos_core::{complete, confirm_outputs, load_project, next, start, status, CurrentWork};
 
 fn project_copy() -> (TempDir, camino::Utf8PathBuf) {
+    support::isolate_config();
     let temp = TempDir::new().unwrap();
     let root = Utf8Path::from_path(temp.path()).unwrap().to_owned();
     temp.copy_from(
@@ -187,7 +188,9 @@ fn invalid_identity_and_outcome_completions_leave_state_bytes_unchanged() {
     let project = load_project(&root, "implement-feature").unwrap();
     let state = start(&project, "completion-run", "Request").unwrap();
     confirm_current(&root, &state, "plan");
-    let state_path = root.join(".unelos/runs/completion-run/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("completion-run/state.json");
     let before = fs::read(&state_path).unwrap();
 
     for (run, id, outcome) in [
@@ -218,7 +221,9 @@ fn outcome_routes_require_an_exact_declared_label() {
     confirm_current(&root, &state, "implementation");
     let state = complete(&root, &state.run_id, "task-2", None, None).unwrap();
     confirm_current(&root, &state, "review");
-    let state_path = root.join(".unelos/runs/outcome-run/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("outcome-run/state.json");
     let before = fs::read(&state_path).unwrap();
     for outcome in [None, Some("unknown"), Some("")] {
         assert!(complete(&root, &state.run_id, "task-3", outcome, None).is_err());
@@ -239,7 +244,9 @@ fn completion_rejects_matching_gate_activation_and_duplicate_progression() {
         panic!("expected gate")
     };
     let gate_id = gate.execution_id.clone();
-    let state_path = root.join(".unelos/runs/gate-completion/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("gate-completion/state.json");
     let before = fs::read(&state_path).unwrap();
     assert!(complete(&root, &state.run_id, &gate_id, None, None).is_err());
     assert!(complete(&root, &state.run_id, "task-1", None, None).is_err());
@@ -307,7 +314,9 @@ fn confirmed_completion_rechecks_that_outputs_remain_regular_files() {
     confirm_current(&root, &state, "plan");
     let output = execution(&state).outputs[0].path.clone();
     fs::remove_file(&output).unwrap();
-    let state_path = root.join(".unelos/runs/missing-output/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("missing-output/state.json");
     let before = fs::read(&state_path).unwrap();
     assert!(complete(&root, &state.run_id, "task-1", None, None).is_err());
     assert_eq!(fs::read(&state_path).unwrap(), before);
@@ -334,7 +343,7 @@ fn incompatible_live_bindings_and_missing_successor_skill_do_not_advance() {
         let project = load_project(&root, "implement-feature").unwrap();
         let state = start(&project, "incompatible", "Request").unwrap();
         confirm_current(&root, &state, "plan");
-        let path = root.join(".unelos/runs/incompatible/state.json");
+        let path = unelos_core::runs_dir().unwrap().join("incompatible/state.json");
         let before = fs::read(&path).unwrap();
         fs::write(root.join(".unelos/workflows/implement-feature.yaml"), edited).unwrap();
         assert!(complete(&root, &state.run_id, "task-1", None, None).is_err());
@@ -353,7 +362,9 @@ fn incompatible_live_bindings_and_missing_successor_skill_do_not_advance() {
     confirm_current(&root, &state, "plan");
     let state = complete(&root, &state.run_id, "task-1", None, None).unwrap();
     confirm_current(&root, &state, "implementation");
-    let path = root.join(".unelos/runs/changed-input/state.json");
+    let path = unelos_core::runs_dir()
+        .unwrap()
+        .join("changed-input/state.json");
     let before = fs::read(&path).unwrap();
     fs::write(
         &workflow,
@@ -377,7 +388,9 @@ fn incompatible_live_bindings_and_missing_successor_skill_do_not_advance() {
     let project = load_project(&root, "implement-feature").unwrap();
     let state = start(&project, "missing-skill", "Request").unwrap();
     confirm_current(&root, &state, "plan");
-    let path = root.join(".unelos/runs/missing-skill/state.json");
+    let path = unelos_core::runs_dir()
+        .unwrap()
+        .join("missing-skill/state.json");
     let before = fs::read(&path).unwrap();
     fs::remove_file(root.join(".unelos/skills/verification/SKILL.md")).unwrap();
     assert!(complete(&root, &state.run_id, "task-1", None, None).is_err());
@@ -398,7 +411,9 @@ fn parallel_completion_requires_confirmed_aggregate_and_worker_reports() {
         panic!("expected parallel work")
     };
     let report = record.worker_reports[0].report.path.clone();
-    let state_path = root.join(".unelos/runs/parallel-completion/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("parallel-completion/state.json");
     let before = fs::read(&state_path).unwrap();
     assert!(confirm_outputs(&root, "parallel-completion", "task-1").is_err());
     assert_eq!(fs::read(&state_path).unwrap(), before);
@@ -434,7 +449,9 @@ fn missing_successor_producer_input_fails_without_persisting_completion() {
     let project = load_project(&root, "implement-feature").unwrap();
     let state = start(&project, "missing-input", "Request").unwrap();
     confirm_current(&root, &state, "plan");
-    let state_path = root.join(".unelos/runs/missing-input/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("missing-input/state.json");
     let before = fs::read(&state_path).unwrap();
     assert!(complete(&root, &state.run_id, "task-1", None, None).is_err());
     assert_eq!(fs::read(state_path).unwrap(), before);
@@ -453,17 +470,26 @@ fn successor_directory_failure_does_not_advance_state() {
     let project = load_project(&root, "implement-feature").unwrap();
     let state = start(&project, "directory-failure", "Request").unwrap();
     confirm_current(&root, &state, "plan");
-    let state_path = root.join(".unelos/runs/directory-failure/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("directory-failure/state.json");
     let before = fs::read(&state_path).unwrap();
     fs::write(
-        root.join(".unelos/runs/directory-failure/implement"),
+        unelos_core::runs_dir()
+            .unwrap()
+            .join("directory-failure/implement"),
         "keep",
     )
     .unwrap();
     assert!(complete(&root, &state.run_id, "task-1", None, None).is_err());
     assert_eq!(fs::read(state_path).unwrap(), before);
     assert_eq!(
-        fs::read(root.join(".unelos/runs/directory-failure/implement")).unwrap(),
+        fs::read(
+            unelos_core::runs_dir()
+                .unwrap()
+                .join("directory-failure/implement")
+        )
+        .unwrap(),
         b"keep"
     );
 }
@@ -484,13 +510,17 @@ fn successor_directory_symlink_failure_does_not_write_outside_run() {
     let project = load_project(&root, "implement-feature").unwrap();
     let state = start(&project, "directory-symlink", "Request").unwrap();
     confirm_current(&root, &state, "plan");
-    let state_path = root.join(".unelos/runs/directory-symlink/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("directory-symlink/state.json");
     let before = fs::read(&state_path).unwrap();
     let outside = root.join("outside");
     fs::create_dir(&outside).unwrap();
     symlink(
         &outside,
-        root.join(".unelos/runs/directory-symlink/implement"),
+        unelos_core::runs_dir()
+            .unwrap()
+            .join("directory-symlink/implement"),
     )
     .unwrap();
     assert!(complete(&root, &state.run_id, "task-1", None, None).is_err());
@@ -504,3 +534,5 @@ fn outputs(work: &CurrentWork) -> &[unelos_core::ArtifactReference] {
         _ => &[],
     }
 }
+
+mod support;

@@ -788,17 +788,13 @@ pub(crate) fn load_project_candidate(
     load_project_inner(project_root, workflow_name, candidate, None)
 }
 
+/// `workflow` is the absolute `workflow.yaml` inside the run's global directory.
 pub(crate) fn load_inline_project(
     project_root: &Utf8Path,
-    run_id: &str,
+    workflow: &Utf8Path,
     candidate: Option<&str>,
 ) -> Result<LoadedProject, ProjectLoadError> {
-    load_project_inner(
-        project_root,
-        "inline/run",
-        candidate,
-        Some(&Utf8PathBuf::from(format!("runs/{run_id}/workflow.yaml"))),
-    )
+    load_project_inner(project_root, "inline/run", candidate, Some(workflow))
 }
 
 fn load_project_inner(
@@ -895,14 +891,16 @@ fn load_authoring_inner(
             source,
         })?;
     let project_source = authoring_root.join("project.yaml");
-    let workflow_source = bounded_path(
-        &authoring_root,
-        run_workflow.unwrap_or(&Utf8PathBuf::from(format!(
-            "workflows/{workflow_name}.yaml"
-        ))),
-        &project_source,
-        "workflow",
-    )?;
+    // Core builds the inline path from a validated run ID, so it is not bounded to authoring.
+    let workflow_source = match run_workflow {
+        Some(path) => path.to_owned(),
+        None => bounded_path(
+            &authoring_root,
+            &Utf8PathBuf::from(format!("workflows/{workflow_name}.yaml")),
+            &project_source,
+            "workflow",
+        )?,
+    };
     let mut definitions = ProjectDefinitions {
         task_definitions: BTreeMap::new(),
         agents: BTreeMap::new(),

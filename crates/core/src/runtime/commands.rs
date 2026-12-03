@@ -24,7 +24,7 @@ pub fn complete_node(
     };
     let candidate =
         completion::prepare_completion(&project, &confirmed, &execution_id, outcome, None)?;
-    commit(&store, &project, &state, candidate)
+    commit(&store, &state, candidate)
 }
 
 pub fn approve_node(root: &Utf8Path, run_id: &str, node: &str) -> Result<RunState, RuntimeError> {
@@ -63,7 +63,7 @@ fn decide_node(
         }
     };
     let candidate = gates::prepare_decision(&project, &state, &activation, outcome, reason)?;
-    commit(&store, &project, &state, candidate)
+    commit(&store, &state, candidate)
 }
 
 fn open_current(
@@ -85,24 +85,17 @@ fn open_current(
             current: current_node.clone(),
         });
     }
-    let project = super::load_run_project(root, &state)?;
+    let project = super::load_run_project(&state)?;
     crate::validate_project(&project)?;
     Ok((store, project, state))
 }
 
 fn commit(
     store: &store::RunStore,
-    project: &LoadedProject,
     state: &RunState,
     candidate: RunState,
 ) -> Result<RunState, RuntimeError> {
-    artifacts::prepare_work_directories(
-        &candidate,
-        &project
-            .project_root
-            .join(".unelos/runs")
-            .join(&state.run_id),
-    )?;
+    artifacts::prepare_work_directories(&candidate, &super::run_dir(&state.run_id)?)?;
     store.update(&candidate)?;
     store.run(&candidate.run_id)
 }

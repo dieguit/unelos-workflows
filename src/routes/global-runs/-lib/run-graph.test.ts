@@ -7,6 +7,7 @@ const run: RunState = {
   runId: "r",
   name: "r",
   workflowName: "w",
+  projectRoot: "/p",
   request: "",
   current: { kind: "task", ...rec("build", "e3") },
   history: [

@@ -37,7 +37,8 @@ fn write_outputs(package: &ExecutionPackage) {
 fn state_bytes(root: &Utf8Path) -> Vec<u8> {
     let state = status(root, "r-000001").unwrap();
     std::fs::read(
-        root.join(".unelos/runs")
+        unelos_core::runs_dir()
+            .unwrap()
             .join(&state.run_id)
             .join("state.json"),
     )
@@ -421,7 +422,7 @@ fn concurrent_gate_approval_commits_once_without_brief() {
         outcome: None,
         reason: None,
     };
-    let ledger = root.join(".unelos/runs/r-000001/ledger.md");
+    let ledger = unelos_core::runs_dir().unwrap().join("r-000001/ledger.md");
     std::fs::write(&ledger, "No Brief").unwrap();
     let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
     let handles: Vec<_> = (0..2)
@@ -466,6 +467,7 @@ fn concurrent_gate_approval_commits_once_without_brief() {
 }
 
 fn fixture() -> (TempDir, Utf8PathBuf) {
+    support::isolate_config();
     let temp = TempDir::new().unwrap();
     let root = Utf8Path::from_path(temp.path()).unwrap().to_owned();
     unelos_core::install_workflow(
@@ -487,7 +489,12 @@ fn packet(root: &Utf8Path, delegated: bool) -> WorkPacket {
     if let NodeDefinition::Task(node) = project.workflow.nodes.get_mut(node_id).unwrap() {
         node.inputs.clear();
     }
-    let state = start(&project, "prompt-check", "").unwrap();
+    let name = if delegated {
+        "delegated-check"
+    } else {
+        "prompt-check"
+    };
+    let state = start(&project, name, "").unwrap();
     let CurrentWork::Task(record) = &state.current else {
         panic!("expected Task")
     };
@@ -504,7 +511,10 @@ fn packet(root: &Utf8Path, delegated: bool) -> WorkPacket {
                 outputs: record.outputs.clone(),
                 feedback: record.feedback.clone(),
             },
-            ledger_path: root.join(".unelos/runs/prompt-check/ledger.md"),
+            ledger_path: unelos_core::runs_dir()
+                .unwrap()
+                .join(name)
+                .join("ledger.md"),
         },
     )
     .unwrap()
@@ -707,3 +717,5 @@ fn result_errors_name_the_failed_check_and_reject_duplicate_keys() {
         .to_string()
         .contains("no <unelos-worker-result> frame found"));
 }
+
+mod support;

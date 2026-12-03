@@ -1,5 +1,5 @@
 use super::{path_error, store::RunStore, CurrentWork, RunState, RuntimeError};
-use camino::Utf8Path;
+use camino::{Utf8Path, Utf8PathBuf};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -12,10 +12,11 @@ pub struct RunListItem {
     pub node_id: String,
     pub started_at: Option<u64>,
     pub updated_at: Option<u64>,
+    pub project_root: Utf8PathBuf,
 }
 
-pub fn list_runs(root: &Utf8Path) -> Result<Vec<RunListItem>, RuntimeError> {
-    let store = RunStore::open(root)?;
+pub fn list_runs() -> Result<Vec<RunListItem>, RuntimeError> {
+    let store = RunStore::open_global()?;
     let mut runs: Vec<_> = store
         .runs()?
         .into_iter()
@@ -33,6 +34,7 @@ pub fn list_runs(root: &Utf8Path) -> Result<Vec<RunListItem>, RuntimeError> {
                 node_id,
                 started_at: state.started_at,
                 updated_at: state.updated_at,
+                project_root: state.project_root,
             }
         })
         .collect();
@@ -52,8 +54,8 @@ pub struct RunDetails {
     pub existing_artifact_paths: Vec<String>,
 }
 
-pub fn get_run(root: &Utf8Path, run_id: &str) -> Result<RunDetails, RuntimeError> {
-    let state = RunStore::open(root)?.run(run_id)?;
+pub fn get_run(run_id: &str) -> Result<RunDetails, RuntimeError> {
+    let state = RunStore::open_global()?.run(run_id)?;
     let mut existing_artifact_paths = Vec::new();
     for path in artifact_paths(&state) {
         super::store::reject_symlink(path)?;
@@ -77,18 +79,14 @@ pub fn get_run(root: &Utf8Path, run_id: &str) -> Result<RunDetails, RuntimeError
     })
 }
 
-pub fn get_run_workflow(root: &Utf8Path, run_id: &str) -> Result<crate::WorkflowDocument, String> {
-    let store = RunStore::open(root).map_err(|e| e.to_string())?;
+pub fn get_run_workflow(run_id: &str) -> Result<crate::WorkflowDocument, String> {
+    let store = RunStore::open_global().map_err(|e| e.to_string())?;
     let state = store.run(run_id).map_err(|e| e.to_string())?;
     if !state.inline {
-        return crate::get_workflow(store.root(), &state.workflow_name);
+        return crate::get_workflow(&state.project_root, &state.workflow_name);
     }
 
-    let path = store
-        .root()
-        .join(".unelos/runs")
-        .join(run_id)
-        .join("workflow.yaml");
+    let path = store.run_dir(run_id).join("workflow.yaml");
     super::store::reject_symlink(&path).map_err(|e| e.to_string())?;
     if !std::fs::metadata(&path)
         .map_err(|e| path_error(&path, e).to_string())?
@@ -107,20 +105,16 @@ pub fn get_run_workflow(root: &Utf8Path, run_id: &str) -> Result<crate::Workflow
     ))
 }
 
-pub fn delete_run(root: &Utf8Path, run_id: &str) -> Result<(), RuntimeError> {
-    let store = RunStore::open(root)?;
+pub fn delete_run(run_id: &str) -> Result<(), RuntimeError> {
+    let store = RunStore::open_global()?;
     store.run(run_id)?;
-    let path = store.root().join(".unelos/runs").join(run_id);
+    let path = store.run_dir(run_id);
     super::store::reject_symlink(&path)?;
     std::fs::remove_dir_all(&path).map_err(|e| path_error(&path, e))
 }
 
-pub fn read_run_artifact(
-    root: &Utf8Path,
-    run_id: &str,
-    path: &Utf8Path,
-) -> Result<String, RuntimeError> {
-    let store = RunStore::open(root)?;
+pub fn read_run_artifact(run_id: &str, path: &Utf8Path) -> Result<String, RuntimeError> {
+    let store = RunStore::open_global()?;
     let state = store.run(run_id)?;
     let referenced = artifact_paths(&state).any(|reference| reference == path);
     if !referenced {

@@ -13,7 +13,12 @@ fn project_copy() -> TempDir {
 }
 fn command(root: &std::path::Path) -> assert_cmd::Command {
     let mut command = cargo_bin_cmd!("unelos");
-    command.env_clear().arg("--project").arg(root).arg("--json");
+    command
+        .env_clear()
+        .env("UNELOS_CONFIG_DIR", support::config_dir())
+        .arg("--project")
+        .arg(root)
+        .arg("--json");
     command
 }
 fn result(root: &std::path::Path, args: &[&str]) -> Value {
@@ -95,8 +100,8 @@ fn cross_run_stdin_is_rejected_and_only_the_selected_run_advances() {
     );
     let a_id = a["runId"].as_str().unwrap();
     let b_id = b["runId"].as_str().unwrap();
-    let a_path = root.join(format!(".unelos/runs/{a_id}/state.json"));
-    let b_path = root.join(format!(".unelos/runs/{b_id}/state.json"));
+    let a_path = support::runs_dir().join(format!("{a_id}/state.json"));
+    let b_path = support::runs_dir().join(format!("{b_id}/state.json"));
     let before = (
         std::fs::read(&a_path).unwrap(),
         std::fs::read(&b_path).unwrap(),
@@ -184,3 +189,5 @@ fn unknown_selectors_and_finished_resume_are_structured_errors() {
         command(root).args(args).assert().failure();
     }
 }
+
+mod support;

@@ -1,23 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { Button } from "@/components/ui/button"
-import { requireProject } from "@/lib/projects"
 import { usePolled } from "../-hooks/use-polled"
 import { getRun } from "../-lib/runs-api"
 import { RunView } from "./-components/run-view"
 
-export const Route = createFileRoute("/runs/$runId/")({
-  beforeLoad: requireProject,
+export const Route = createFileRoute("/global-runs/$runId/")({
   component: RunPage,
 })
 
 function RunPage() {
   const { runId } = Route.useParams()
-  const { project } = Route.useRouteContext()
-  const { data, error, refresh } = usePolled(() => getRun(project.path, runId), `${project.path}:${runId}`)
-  if (data) return <RunView root={project.path} run={data} />
+  const { data, error, refresh } = usePolled(() => getRun(runId), runId)
+  if (data) return <RunView run={data} />
   return (
     <div className="flex flex-col items-start gap-4">
-      <Button variant="ghost" nativeButton={false} render={<Link to="/runs" />}>
+      <Button variant="ghost" nativeButton={false} render={<Link to="/global-runs" />}>
         Runs
       </Button>
       {error ? (

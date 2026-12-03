@@ -6,8 +6,8 @@ use crate::{
 };
 use camino::Utf8Path;
 
-fn project_for(root: &Utf8Path, state: &RunState) -> Result<LoadedProject, ExecutionError> {
-    let project = super::load_run_project(root, state)?;
+fn project_for(state: &RunState) -> Result<LoadedProject, ExecutionError> {
+    let project = super::load_run_project(state)?;
     crate::validate_project(&project).map_err(RuntimeError::from)?;
     Ok(project)
 }
@@ -17,11 +17,7 @@ pub(super) fn package_from_state(
     state: &RunState,
 ) -> Result<ExecutionPackage, ExecutionError> {
     let packet = packet_for_state(project, state)?;
-    let path = project
-        .project_root
-        .join(".unelos/runs")
-        .join(&state.run_id)
-        .join("ledger.md");
+    let path = super::run_dir(&state.run_id)?.join("ledger.md");
     let brief = match std::fs::read_to_string(&path) {
         Ok(text) => read_brief(&text),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
@@ -88,7 +84,7 @@ fn assert_identity(state: &RunState, expected: &ExecutionIdentity) -> Result<(),
 pub fn execution_next(root: &Utf8Path, run_id: &str) -> Result<ExecutionPackage, ExecutionError> {
     let store = store::RunStore::open(root)?;
     let state = store.run(run_id)?;
-    package_from_state(&project_for(root, &state)?, &state)
+    package_from_state(&project_for(&state)?, &state)
 }
 
 pub fn execution_start(
@@ -146,7 +142,7 @@ fn execution_mutate_inner(
     let store = store::RunStore::open(root)?;
     let mut state = store.run(run_id)?;
     assert_identity(&state, &control.expected)?;
-    let project = project_for(root, &state)?;
+    let project = project_for(&state)?;
     let candidate = match operation {
         ExecutionOperation::Complete => {
             let (CurrentWork::Task(record) | CurrentWork::Parallel(record)) = &state.current else {
@@ -347,13 +343,7 @@ fn execution_mutate_inner(
     };
     // Resolve before publication: missing Brief/context must not partially advance state.
     let package = package_from_state(&project, &candidate)?;
-    artifacts::prepare_work_directories(
-        &candidate,
-        &project
-            .project_root
-            .join(".unelos/runs")
-            .join(&candidate.run_id),
-    )?;
+    artifacts::prepare_work_directories(&candidate, &super::run_dir(&candidate.run_id)?)?;
     store
         .update(&candidate)
         .map_err(|error| ExecutionError::after_commit(error.into()))?;

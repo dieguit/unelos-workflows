@@ -52,16 +52,10 @@ fn decide(
             current: state.run_id,
         });
     }
-    let project = super::load_run_project(project_root, &state)?;
+    let project = super::load_run_project(&state)?;
     crate::validate_project(&project)?;
     let candidate = prepare_decision(&project, &state, expected_gate_activation, outcome, reason)?;
-    artifacts::prepare_work_directories(
-        &candidate,
-        &project
-            .project_root
-            .join(".unelos/runs")
-            .join(&state.run_id),
-    )?;
+    artifacts::prepare_work_directories(&candidate, &super::run_dir(&state.run_id)?)?;
     store.update(&candidate)?;
     store.run(&candidate.run_id)
 }

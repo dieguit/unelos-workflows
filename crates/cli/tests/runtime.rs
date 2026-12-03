@@ -15,13 +15,22 @@ fn project_copy() -> TempDir {
 
 fn command(root: &std::path::Path) -> assert_cmd::Command {
     let mut command = cargo_bin_cmd!("unelos");
-    command.env_clear().arg("--project").arg(root).arg("--json");
+    command
+        .env_clear()
+        .env("UNELOS_CONFIG_DIR", support::config_dir())
+        .arg("--project")
+        .arg(root)
+        .arg("--json");
     command
 }
 
 fn readable_command(root: &std::path::Path) -> assert_cmd::Command {
     let mut command = cargo_bin_cmd!("unelos");
-    command.env_clear().arg("--project").arg(root);
+    command
+        .env_clear()
+        .env("UNELOS_CONFIG_DIR", support::config_dir())
+        .arg("--project")
+        .arg(root);
     command
 }
 
@@ -46,8 +55,7 @@ fn starts_inline_from_names_or_steps_file() {
         result(root, &["next", "--run", run_id])["nodeId"],
         "implement-feature/plan"
     );
-    assert!(root
-        .join(".unelos/runs")
+    assert!(support::runs_dir()
         .join(run_id)
         .join("workflow.yaml")
         .is_file());
@@ -165,7 +173,7 @@ fn invalid_execution_stdin_never_mutates_state() {
             "bad-input",
         ],
     );
-    let state = root.join(".unelos/runs/r-000001/state.json");
+    let state = support::runs_dir().join("r-000001/state.json");
     let run_id = package["runId"].as_str().unwrap();
     let before = fs::read(&state).unwrap();
     for text in [
@@ -731,6 +739,7 @@ fn simultaneous_node_completion_only_advances_once() {
         .map(|_| {
             std::process::Command::new(assert_cmd::cargo::cargo_bin!("unelos"))
                 .env_clear()
+                .env("UNELOS_CONFIG_DIR", support::config_dir())
                 .args(["--project"])
                 .arg(root)
                 .args(["--json", "complete", "plan", "--run", run_id])
@@ -763,3 +772,5 @@ fn simultaneous_node_completion_only_advances_once() {
     assert_eq!(status["current"]["nodeId"], "approve-plan");
     assert_eq!(status["runId"], started["runId"]);
 }
+
+mod support;

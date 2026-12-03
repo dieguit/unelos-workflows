@@ -65,9 +65,8 @@ fn parallel_packet(root: &Utf8Path) -> WorkPacket {
                 feedback: record.feedback.clone(),
             },
             worker_reports: record.worker_reports.clone(),
-            ledger_path: root
-                .join(".unelos")
-                .join("runs")
+            ledger_path: unelos_core::runs_dir()
+                .unwrap()
                 .join("parallel-check")
                 .join("ledger.md"),
         },
@@ -336,7 +335,7 @@ fn parallel_package_binds_flat_readable_paths() {
     }
     assert_eq!(packet["kind"], "parallel");
     assert_eq!(package.worker_prompts.len(), 3);
-    let run = root.join(".unelos/runs/r-000001/council");
+    let run = unelos_core::runs_dir().unwrap().join("r-000001/council");
     assert_eq!(
         Utf8Path::new(packet["outputs"][0]["path"].as_str().unwrap()),
         run.join("council-responses.md")

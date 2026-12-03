@@ -171,7 +171,8 @@ const inlineDocument: WorkflowDocument = {
     globalWorkflowStep("stopped", "end", null),
   ],
 }
-const inlineRunRoots = new Set(mode === "empty" ? [] : state.recents.slice(0, 1).map((recent) => recent.path))
+const inlineRunRoot = mode === "empty" ? undefined : state.recents[0]?.path
+let inlineRunPresent = inlineRunRoot !== undefined
 const globalWorkflows: { summary: WorkflowSummary; document: WorkflowDocument }[] = mode === "empty" ? [] : [{
   summary: { global: true, calls: [], name: "global/workflow-design", file: "global/workflow-design.yaml", description: "Design a change with a global architect before any project writes code.", steps: 3, problem: null },
   document: {
@@ -371,17 +372,17 @@ export function installDevIpcMock() {
     const runId = (args as { runId?: string })?.runId
     switch (cmd) {
       case "list_runs":
-        return inlineRunRoots.has(root) ? [{
+        return inlineRunPresent ? [{
           runId: inlineRun.runId, name: inlineRun.name, workflowName: inlineRun.workflowName,
-          nodeId: inlineRun.current.nodeId, status: "waiting",
+          nodeId: inlineRun.current.nodeId, status: "waiting", projectRoot: inlineRunRoot,
         }] : []
       case "get_run":
       case "get_run_workflow":
       case "delete_run":
-        if (runId !== inlineRun.runId || !inlineRunRoots.has(root)) throw `Unknown run ${runId}`
-        if (cmd === "get_run") return inlineRun
+        if (runId !== inlineRun.runId || !inlineRunPresent) throw `Unknown run ${runId}`
+        if (cmd === "get_run") return { ...inlineRun, projectRoot: inlineRunRoot }
         if (cmd === "get_run_workflow") return inlineDocument
-        inlineRunRoots.delete(root)
+        inlineRunPresent = false
         return
       case "project_references": {
         const result: ProjectReferences = { agents: {}, tasks: {}, skills: {}, mcps: {} }

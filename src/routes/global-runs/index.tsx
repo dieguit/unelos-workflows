@@ -7,14 +7,12 @@ import { ListActions } from "@/components/list-actions"
 import { ListSearch } from "@/components/list-search"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
-import { requireProject } from "@/lib/projects"
 import { RunsTable } from "./-components/runs-table"
 import { usePolled } from "./-hooks/use-polled"
 import { filterRuns } from "./-lib/format"
 import { deleteRun, listRuns, type RunListItem } from "./-lib/runs-api"
 
-export const Route = createFileRoute("/runs/")({
-  beforeLoad: requireProject,
+export const Route = createFileRoute("/global-runs/")({
   component: RunsHome,
 })
 
@@ -22,7 +20,7 @@ function Header() {
   return (
     <PageHeader
       title="Runs"
-      description="Workflow runs in this project. Open one to follow its progress and read its artifacts."
+      description="Workflow runs across all projects. Open one to follow its progress and read its artifacts."
     />
   )
 }
@@ -37,10 +35,9 @@ function Heading({ children, count }: { children: string; count: number }) {
 }
 
 function RunsHome() {
-  const { project } = Route.useRouteContext()
   const navigate = useNavigate()
   const router = useRouter()
-  const { data, error, refresh } = usePolled(() => listRuns(project.path), project.path)
+  const { data, error, refresh } = usePolled(listRuns, "runs")
   const [query, setQuery] = useState("")
   const search = useRef<HTMLInputElement>(null)
 
@@ -70,7 +67,7 @@ function RunsHome() {
           dashed
           icon={HistoryIcon}
           title="No runs yet"
-          description="Runs appear here once a workflow is started in this project."
+          description="Runs appear here once a workflow is started in any project."
         />
       </div>
     )
@@ -82,14 +79,14 @@ function RunsHome() {
     <RunsTable
       runs={runs}
       finished={isFinished}
-      onOpen={(runId) => void navigate({ to: "/runs/$runId", params: { runId } })}
+      onOpen={(runId) => void navigate({ to: "/global-runs/$runId", params: { runId } })}
       actions={(run) => (
         <ListActions
           kind="Run"
           name={run.name}
           nameSchema={z.string()}
           remove={async () => {
-            await deleteRun(project.path, run.runId)
+            await deleteRun(run.runId)
             await refresh()
             void router.invalidate()
           }}

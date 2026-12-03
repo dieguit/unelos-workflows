@@ -5,6 +5,7 @@ use unelos_core::*;
 const WORKFLOW: &str = "superpowers-dev";
 
 fn fixture() -> (TempDir, Utf8PathBuf) {
+    support::isolate_config();
     let temp = TempDir::new().unwrap();
     let root = Utf8Path::from_path(temp.path()).unwrap().to_owned();
     install_workflow(
@@ -69,7 +70,7 @@ fn every_route_binds_inputs_and_delivers_loop_state_through_feedback() {
     let (_temp, root) = fixture();
     let s = start_workflow(&root, WORKFLOW, Some("walk")).unwrap();
     std::fs::write(
-        root.join(".unelos/runs/r-000001/ledger.md"),
+        unelos_core::runs_dir().unwrap().join("r-000001/ledger.md"),
         "## Brief\nWalk every route\n",
     )
     .unwrap();
@@ -151,3 +152,5 @@ fn every_route_binds_inputs_and_delivers_loop_state_through_feedback() {
     let s = complete(&root, &s, None);
     assert!(s.is_finished());
 }
+
+mod support;

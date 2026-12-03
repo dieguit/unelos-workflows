@@ -4,12 +4,10 @@ import { Button } from "@/components/ui/button"
 import { readRunArtifact, type ArtifactReference } from "../../-lib/runs-api"
 
 export function ArtifactViewer({
-  root,
   runId,
   artifact,
   onClose,
 }: {
-  root: string
   runId: string
   artifact: ArtifactReference
   onClose: () => void
@@ -17,14 +15,14 @@ export function ArtifactViewer({
   const [result, setResult] = useState<{ path: string; body?: string; error?: string }>()
   useEffect(() => {
     let active = true
-    readRunArtifact(root, runId, artifact.path).then(
+    readRunArtifact(runId, artifact.path).then(
       (body) => active && setResult({ path: artifact.path, body }),
       (err) => active && setResult({ path: artifact.path, error: String(err) })
     )
     return () => {
       active = false
     }
-  }, [root, runId, artifact.path])
+  }, [runId, artifact.path])
   const current = result?.path === artifact.path ? result : undefined
   if (current?.body === undefined)
     return (
