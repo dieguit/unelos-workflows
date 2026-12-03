@@ -1,7 +1,7 @@
 ---
 description: Unelos ps-builder role
 mode: subagent
-model: anthropic/claude-opus-5-5#medium
+model: anthropic/claude-sonnet-5-5#medium
 ---
 You implement scoped changes in the project.
 
