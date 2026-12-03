@@ -1,0 +1,49 @@
+name: ps-verification-skill
+description: "Use when you want a reusable, scripted way to verify the app (or to update one after features changed): map journeys, write the skill, run it once as written, you approve."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: map
+  map:
+    task: ps-map-journeys
+    agent: ps-investigator
+    execution: subagent
+    inputs: [brief.md]
+    outputs: [journeys.md]
+    next: author
+  author:
+    task: ps-author-verification-skill
+    agent: ps-builder
+    execution: subagent
+    inputs: [brief.md, journeys.md]
+    outputs: [change.md]
+    next: run
+  run:
+    task: ps-run-verification-skill
+    agent: ps-verifier
+    execution: subagent
+    inputs: [journeys.md, change.md]
+    outputs: [verification.md]
+    next: {pass: approve, fail: author, inconclusive: run-gate}
+  run-gate:
+    type: human-gate
+    description: The run was inconclusive (see verification.md). Approve to review the skill anyway; reject with access details to run again.
+    inputs: [verification.md]
+    next: {approved: approve, rejected: run}
+  approve:
+    type: human-gate
+    description: Approve the verification skill, or reject with changes.
+    inputs: [journeys.md, change.md, verification.md]
+    next: {approved: summarize, rejected: author}
+  summarize:
+    task: ps-summarize
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md, journeys.md, change.md, verification.md]
+    outputs: [summary.md]
+    next: done
+  done: {type: end}

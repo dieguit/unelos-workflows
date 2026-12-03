@@ -1,0 +1,11 @@
+description: "Write a dependency-ordered plan with proof boxes per unit; do not implement."
+skills:
+- ps-architect
+- ps-principle-sequence-verifiable-units
+outcomes: [trivial, planned]
+instructions: |
+  Read brief.md. If the change is one or two files with an obvious approach, write plan.md saying so and why a plan is not needed, and choose `trivial`.
+
+  Otherwise write plan.md: what changes, the units (PRs or phases) in landing order, the dependency graph (which are independent, which wait for which, the files each may touch), and for each unit: scope, design notes, and proof boxes (unit tests, a live check on the real surface with a pass predicate, and a perf check with metric and baseline when performance matters). Settle open questions with a quick experiment when one can settle them; list only product calls for the human. Choose `planned`. Do not implement.
+
+  On re-entry, update your outputs in place using the feedback you received.

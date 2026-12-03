@@ -1,0 +1,36 @@
+name: ps-feature
+description: "Use when you want new behavior built: design the shape, approve it, implement, check, verify on the real surface. Not for bugs (ps-bug-fix) or structure-only changes (ps-refactor)."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: design
+  design:
+    task: ps-design
+    agent: ps-architect
+    execution: subagent
+    inputs: [brief.md]
+    outputs: [design.md]
+    next: design-gate
+  design-gate:
+    type: human-gate
+    description: Approve the design before implementation, or reject with changes.
+    inputs: [brief.md, design.md]
+    next: {approved: build, rejected: design}
+  build:
+    type: workflow
+    workflow: ps-build-and-prove
+    inputs: {brief.md: brief.md, plan.md: design.md}
+    outputs: {change.md: change.md, verification.md: verification.md}
+    next: {verified: summarize, blocked: done}
+  summarize:
+    task: ps-summarize
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md, design.md, change.md, verification.md]
+    outputs: [summary.md]
+    next: done
+  done: {type: end}

@@ -1,0 +1,20 @@
+description: "Find mistakes agents keep repeating in this repo and plan how to make each one impossible."
+skills:
+- ps-principle-encode-lessons-in-structure
+- ps-principle-build-the-lever
+instructions: |
+  Read brief.md. If the user named a specific mistake, start there. Otherwise read recent commits, reverts, review comments, agent instruction files (AGENTS.md/CLAUDE.md, skills) and comments that explain workarounds. Group the mistakes into classes; a class counts once it has happened twice.
+
+  For each class, pick the highest level that works:
+  1. Architecture: one owner per piece of state, one supported way per task, hide internals so the wrong import fails, delete old ways an agent would copy.
+  2. Types or a lint/CI check whose error names the file, type or function to use instead. If the pattern is already common, fail only when a change adds more.
+  3. A behavior test.
+  4. Docs or agent rules, only for judgment calls.
+
+  Write lessons.md:
+  - Each class: evidence (commit, review comment or file:line, at least two), the level picked and why a higher level does not work, and the exact change.
+  - The rule table to add or update in the agent instruction file: each rule next to what enforces it. Drop rules whose mistake can no longer happen.
+  - How to prove it: for each new check, the real past mistake it must fail on and the command that shows it, plus the command that shows current code passes.
+  Do not edit project code.
+
+  On re-entry, update your outputs in place using the feedback you received.

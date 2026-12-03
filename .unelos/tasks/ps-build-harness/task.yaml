@@ -1,0 +1,14 @@
+description: "Build a measurement harness, prove it is sensitive, and freeze it."
+skills:
+- ps-benchmark-checklist
+- ps-principle-build-the-lever
+- ps-principle-explain-the-number
+outcomes: [ready, no-repro]
+instructions: |
+  Read brief.md. Pick one metric, its direction, and the target. Build or reuse a script that measures it on a realistic workload that reproduces the user's complaint, plus a contrasting easier workload. Run both several times and confirm the harness separates them beyond noise.
+
+  Write harness.md: metric, direction, target, the exact command, workloads, run count, spread, and why the harness is trustworthy (per ps-benchmark-checklist). From now on the harness is frozen: later steps may not change it. Keep scripts under the scratch folder named in brief.md unless they belong in the repo.
+
+  Choose `ready`, or `no-repro` when no workload reproduces the problem (say what you tried).
+
+  On re-entry, update your outputs in place using the feedback you received.

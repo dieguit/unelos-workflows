@@ -1,0 +1,10 @@
+description: "Rerun every reviewer finding and keep only the confirmed ones."
+skills:
+- ps-interrogate
+outcomes: [confirmed, none]
+instructions: |
+  Read brief.md and findings.md and every report it points to. For each finding, rerun its evidence yourself. Deduplicate across reviewers.
+
+  Write confirmed.md: confirmed findings (with your rerun output), rejected findings (with the disproof), and unproven ones you could not check. Choose `confirmed` if at least one finding was confirmed, else `none`. Do not fix anything.
+
+  On re-entry, update your outputs in place using the feedback you received.

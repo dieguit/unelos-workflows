@@ -1,0 +1,13 @@
+description: "Reduce the artifact to the cause and map it to source."
+skills:
+- ps-principle-attack-the-premise
+- ps-principle-guard-the-context-window
+outcomes: [confirmed, hypothesis]
+instructions: |
+  Read brief.md and capture.md. Transform the artifact into a queryable form (for example sqlite, one row per sample, frame, or node) before reading it. Narrow to the cause: the hot path, the retainer chain to a root, or the thread stuck and its wait reason. Map the finding to file, symbol, and line; a frame with no source mapping is not a diagnosis.
+
+  If the process is live, prove the mechanism cheaply with instrumentation. If you have a paired before/after capture, diff them.
+
+  Write diagnosis.md: the reduced finding, source location, proof, and artifact paths. Choose `confirmed` when the mechanism was proven, else `hypothesis`. No fix.
+
+  On re-entry, update your outputs in place using the feedback you received.

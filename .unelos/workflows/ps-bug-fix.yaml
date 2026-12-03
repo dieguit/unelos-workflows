@@ -1,0 +1,43 @@
+name: ps-bug-fix
+description: "Use when something is broken and you want it fixed: reproduce, find the root cause, fix, rerun the same repro. Not for new behavior (ps-feature) or explanations only (ps-investigate)."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: reproduce
+  reproduce:
+    task: ps-reproduce
+    agent: ps-investigator
+    execution: subagent
+    inputs: [brief.md]
+    outputs: [repro.md]
+    next: {reproduced: diagnose, not-reproduced: repro-gate}
+  repro-gate:
+    type: human-gate
+    description: The bug did not reproduce (see repro.md). Approve to continue from the report alone; reject with more details to try again.
+    inputs: [repro.md]
+    next: {approved: diagnose, rejected: reproduce}
+  diagnose:
+    task: ps-diagnose
+    agent: ps-investigator
+    execution: subagent
+    inputs: [brief.md, repro.md]
+    outputs: [cause.md]
+    next: build
+  build:
+    type: workflow
+    workflow: ps-build-and-prove
+    inputs: {brief.md: brief.md, plan.md: cause.md}
+    outputs: {change.md: change.md, verification.md: verification.md}
+    next: {verified: summarize, blocked: done}
+  summarize:
+    task: ps-summarize
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md, cause.md, change.md, verification.md]
+    outputs: [summary.md]
+    next: done
+  done: {type: end}

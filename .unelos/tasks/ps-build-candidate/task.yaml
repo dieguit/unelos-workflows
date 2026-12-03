@@ -1,0 +1,10 @@
+description: "Build one throwaway candidate in your report directory."
+skills:
+- ps-arena
+- ps-principle-exhaust-the-design-space
+instructions: |
+  Read candidate-brief.md. Build one candidate that meets it: a design doc, prototype, script, or artifact, whichever the brief asks for. Work only inside your report directory (create a candidate/ folder there); do not edit project files.
+
+  Exercise it (run it, render it, or walk through it) and include the observed evidence. Your report: what you built, how to run or view it, the evidence, and your design notes. Do not mention other candidates.
+
+  On re-entry, update your outputs in place using the feedback you received.

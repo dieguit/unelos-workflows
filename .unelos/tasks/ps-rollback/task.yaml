@@ -1,0 +1,7 @@
+description: "Revert only the files this run changed."
+instructions: |
+  Read change.md. Revert exactly the files it lists to their state before this run (git restore for tracked files, delete files the run created). Never touch other files or uncommitted work you did not make; if a listed file has edits you cannot attribute, stop and report it.
+
+  Write rollback.md: each file reverted, how, and `git status` output after.
+
+  On re-entry, update your outputs in place using the feedback you received.

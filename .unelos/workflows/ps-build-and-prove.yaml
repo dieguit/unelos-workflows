@@ -1,0 +1,38 @@
+name: ps-build-and-prove
+description: "Sub-workflow called by ps-bug-fix, ps-feature and ps-refactor: implement plan.md, run checks, verify on the real surface; loops until proven or blocked."
+start: implement
+inputs: [brief.md, plan.md]
+nodes:
+  implement:
+    task: ps-implement
+    agent: ps-builder
+    execution: subagent
+    inputs: [brief.md, plan.md]
+    outputs: [change.md]
+    next: {done: checks, blocked: stuck}
+  stuck:
+    type: human-gate
+    description: Implementation is blocked (see change.md). Approve to stop; reject with guidance to try again.
+    inputs: [change.md]
+    next: {approved: blocked, rejected: implement}
+  checks:
+    task: ps-run-checks
+    agent: ps-verifier
+    execution: subagent
+    inputs: [brief.md, change.md]
+    outputs: [checks.md]
+    next: {pass: verify, fail: implement}
+  verify:
+    task: ps-verify-surface
+    agent: ps-verifier
+    execution: subagent
+    inputs: [brief.md, plan.md, change.md]
+    outputs: [verification.md]
+    next: {pass: verified, fail: implement, inconclusive: verify-gate}
+  verify-gate:
+    type: human-gate
+    description: Verification was inconclusive (see verification.md). Approve to accept; reject with guidance to verify again.
+    inputs: [change.md, verification.md]
+    next: {approved: verified, rejected: verify}
+  verified: {type: end}
+  blocked: {type: end}

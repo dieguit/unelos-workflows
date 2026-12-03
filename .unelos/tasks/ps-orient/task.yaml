@@ -1,0 +1,17 @@
+description: "Restate the goal, fix scope and non-goals, and record the project facts this run will use."
+skills:
+- ps-in-your-own-words
+- ps-sharpen
+instructions: |
+  Read the user's request and any input artifacts (for example triage.md from a triage that handed over to this workflow). Find the project's facts in its own docs: AGENTS.md/CLAUDE.md, README, manifests, Makefile/justfile and CI config.
+
+  Write brief.md:
+  - Goal: the user's goal in your own words, and the smallest change that meets it.
+  - Scope: what is in, what is out (non-goals), and the target (files, diff range, feature, or question).
+  - Project facts: the build/test/lint/typecheck commands, how to run and check the app, trunk branch and scratch folder this run will use, each with the file it came from; mark unknowns.
+  - Source material: any pasted report, error text, logs or links from the request, verbatim.
+  - Open questions only a human can answer. Do not stop for them; make the reversible choice and say which.
+
+  Do not edit project files.
+
+  On re-entry, update your outputs in place using the feedback you received.

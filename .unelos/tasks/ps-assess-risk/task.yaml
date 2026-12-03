@@ -1,0 +1,7 @@
+description: "Map the blast radius of the change under review."
+skills:
+- ps-blast-radius
+instructions: |
+  Read brief.md. Identify the change (diff against trunk unless the brief names another target). Write risk.md: the safety-critical assumptions the change relies on, the callers and paths it reaches beyond the diff, areas cleared with evidence, and the specific questions reviewers should try to break. Cite file:line. Do not edit files.
+
+  On re-entry, update your outputs in place using the feedback you received.

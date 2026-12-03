@@ -1,0 +1,23 @@
+name: ps-plan
+description: "Use when work spans several PRs or phases and you want a plan first: ordered units with proof boxes, approved before anyone builds. Stops before implementation."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: plan
+  plan:
+    task: ps-plan-phases
+    agent: ps-architect
+    execution: subagent
+    inputs: [brief.md]
+    outputs: [plan.md]
+    next: {trivial: done, planned: plan-gate}
+  plan-gate:
+    type: human-gate
+    description: Approve the plan, or reject with changes.
+    inputs: [plan.md]
+    next: {approved: done, rejected: plan}
+  done: {type: end}

@@ -1,0 +1,13 @@
+description: "Try exactly one hypothesis, keeping a record of every file touched."
+skills:
+- ps-principle-sequence-verifiable-units
+- ps-principle-laziness-protocol
+outcomes: [done, blocked]
+instructions: |
+  Read every input, especially the latest verdict in decision.tsv and measurement.md from feedback. If the previous attempt was marked `reverted`, first revert exactly the files it touched.
+
+  Pick the next hypothesis grounded in the cause or architecture: for performance, try the mantras in order, cheapest first (don't do it; don't do it again; do it less; do it later; do it when they're not looking; do it concurrently; do it cheaper). Make one change only; never stack untested changes. Never modify the harness or baseline.
+
+  Update change.md in place: a section per attempt (id, hypothesis, files touched, diff summary), the cumulative list of files touched by kept attempts, and `Attempts:` count. Choose `done`, or `blocked` when no grounded hypothesis remains.
+
+  On re-entry, update your outputs in place using the feedback you received.

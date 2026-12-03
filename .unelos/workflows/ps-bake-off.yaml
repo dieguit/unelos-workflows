@@ -1,0 +1,49 @@
+name: ps-bake-off
+description: "Use when you want to compare approaches before committing: three blinded candidates built as throwaway prototypes, judged on a rubric. No project files change."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: frame
+  frame:
+    task: ps-frame-rubric
+    agent: ps-lead
+    execution: main
+    inputs: [brief.md]
+    outputs: [candidate-brief.md, rubric.md]
+    next: candidates
+  candidates:
+    type: parallel
+    inputs: [candidate-brief.md]
+    tasks:
+    - task: ps-build-candidate
+      agent: ps-panel-a
+    - task: ps-build-candidate
+      agent: ps-panel-b
+    - task: ps-build-candidate
+      agent: ps-panel-c
+    outputs: [candidates.md]
+    next: judge
+  judge:
+    task: ps-judge-candidates
+    agent: ps-judge
+    execution: subagent
+    inputs: [rubric.md, candidates.md]
+    outputs: [verdict.md]
+    next: choose
+  choose:
+    type: human-gate
+    description: Approve the recommended direction, or reject with what to weigh differently.
+    inputs: [rubric.md, verdict.md]
+    next: {approved: summarize, rejected: judge}
+  summarize:
+    task: ps-summarize
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md, rubric.md, verdict.md]
+    outputs: [summary.md]
+    next: done
+  done: {type: end}

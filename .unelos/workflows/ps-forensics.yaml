@@ -1,0 +1,37 @@
+name: ps-forensics
+description: "Use when you have a profile, trace, heap snapshot or live symptom (leak, spin, glitch) and want a cited diagnosis. No fix; hands off to ps-bug-fix or ps-perf-fix."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: capture
+  capture:
+    task: ps-capture-signal
+    agent: ps-investigator
+    execution: subagent
+    inputs: [brief.md]
+    outputs: [capture.md]
+    next: {captured: reduce, unavailable: capture-gate}
+  capture-gate:
+    type: human-gate
+    description: No artifact could be loaded or captured (see capture.md). Approve to stop; reject with an artifact path or access details.
+    inputs: [capture.md]
+    next: {approved: done, rejected: capture}
+  reduce:
+    task: ps-reduce-artifact
+    agent: ps-investigator
+    execution: subagent
+    inputs: [brief.md, capture.md]
+    outputs: [diagnosis.md]
+    next: {confirmed: summarize, hypothesis: summarize}
+  summarize:
+    task: ps-summarize
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md, capture.md, diagnosis.md]
+    outputs: [summary.md]
+    next: done
+  done: {type: end}

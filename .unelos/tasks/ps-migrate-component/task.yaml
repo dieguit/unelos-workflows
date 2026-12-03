@@ -1,0 +1,10 @@
+description: "Migrate the current component without touching the baseline."
+skills:
+- ps-principle-separate-before-serializing-shared-state
+outcomes: [done, blocked]
+instructions: |
+  Read every input. Work on the first component in baseline.md that is not yet at zero diff (see diff.md feedback). Migrate only that component. Never edit the harness or baseline images, and never restructure a component just to pass the diff; if the baseline looks wrong, choose `blocked`.
+
+  Update change.md in place: per component, files touched and the attempt count. Choose `done`, or `blocked` (fifth nonzero diff on the same component is a prompt-level cap).
+
+  On re-entry, update your outputs in place using the feedback you received.

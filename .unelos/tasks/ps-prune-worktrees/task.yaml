@@ -1,0 +1,11 @@
+description: "Remove exactly the worktrees the user approved."
+skills:
+- ps-principle-make-operations-idempotent
+instructions: |
+  Read worktrees.md and the approval feedback. Remove only worktrees the user approved: every `safe` one not named as in use, plus any `ask` or `hold` ones the user named explicitly. Never remove a `hold` worktree without that explicit approval, because its uncommitted work is lost for good.
+
+  For each path: `git worktree remove <path>` (add `--force` only for approved `hold` or `scratch` trees). If the folder survives on ignored build files, delete it. Then run `git worktree prune`. Do not delete branches.
+
+  Write prune.md: `df -h` before and after with space reclaimed, each worktree removed, and each one kept with a one-line reason.
+
+  On re-entry, update your outputs in place using the feedback you received.

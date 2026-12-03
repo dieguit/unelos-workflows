@@ -1,0 +1,10 @@
+description: "Freeze a screenshot baseline for every component and state in scope."
+skills:
+- ps-principle-build-the-lever
+outcomes: [ready, blocked]
+instructions: |
+  Read brief.md. Build or reuse a visual regression harness (for web, Playwright screenshot tests with zero allowed pixel difference; otherwise the project's screenshot tool) that captures each component in scope across its states, and the target implementation when matching two. Order the components: shared primitives first.
+
+  Write baseline.md: the harness command, the component list in migration order with states, baseline image paths, and a SHA-256 of every baseline file. The baseline and harness are now frozen. Choose `ready`, or `blocked` when no screenshot tool is available.
+
+  On re-entry, update your outputs in place using the feedback you received.

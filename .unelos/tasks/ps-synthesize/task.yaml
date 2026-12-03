@@ -1,0 +1,8 @@
+description: "Turn the research into one plain answer for the user."
+skills:
+- ps-technical-writing
+- ps-unslop
+instructions: |
+  Read brief.md and research.md, and the worker reports it points to. Write answer.md: the direct answer first, then how it works and why, with citations carried over. If the question is a decision between alternatives, add a tradeoffs table and your recommendation. Call out where the two reports disagree. If implementation is needed, end with which workflow fits next (ps-bug-fix, ps-feature, ps-refactor).
+
+  On re-entry, update your outputs in place using the feedback you received.

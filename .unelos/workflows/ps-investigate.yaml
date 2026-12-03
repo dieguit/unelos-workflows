@@ -1,0 +1,28 @@
+name: ps-investigate
+description: "Use when you want to understand code: how something works, why it is this way, or which option to pick. Read-only answer with citations; not for changing code."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: research
+  research:
+    type: parallel
+    inputs: [brief.md]
+    tasks:
+    - task: ps-trace
+      agent: ps-investigator
+    - task: ps-history
+      agent: ps-investigator
+    outputs: [research.md]
+    next: answer
+  answer:
+    task: ps-synthesize
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md, research.md]
+    outputs: [answer.md]
+    next: done
+  done: {type: end}

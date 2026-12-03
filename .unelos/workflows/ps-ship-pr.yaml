@@ -1,0 +1,78 @@
+name: ps-ship-pr
+description: "Use when finished work should become a pull request: write the PR, you approve, then it is opened and driven until CI is green and review threads are triaged. Needs gh. Never merges."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: write-pr
+  write-pr:
+    task: ps-write-pr
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md]
+    outputs: [pr-draft.md]
+    next: send-gate
+  send-gate:
+    type: human-gate
+    description: Approve to commit, push and open this PR; reject with changes.
+    inputs: [pr-draft.md]
+    next: {approved: open, rejected: write-pr}
+  open:
+    task: ps-open-pr
+    agent: ps-builder
+    execution: subagent
+    inputs: [pr-draft.md]
+    outputs: [pr.md]
+    next: {opened: wait-ci, blocked: open-gate}
+  open-gate:
+    type: human-gate
+    description: The PR could not be opened (see pr.md). Approve to stop; reject after fixing the cause to try again.
+    inputs: [pr.md]
+    next: {approved: done, rejected: open}
+  wait-ci:
+    task: ps-wait-ci
+    agent: ps-verifier
+    execution: subagent
+    inputs: [pr.md]
+    outputs: [ci.md]
+    next: {green: threads, failed: fix-ci, infra: infra-gate, conflict: conflict-gate}
+  infra-gate:
+    type: human-gate
+    description: CI failed for infrastructure reasons (see ci.md). Approve to accept and continue; reject after re-running jobs to wait again.
+    inputs: [ci.md]
+    next: {approved: threads, rejected: wait-ci}
+  conflict-gate:
+    type: human-gate
+    description: The branch conflicts with its base. Rebase it yourself, then reject to wait for CI again, or approve to stop.
+    inputs: [ci.md]
+    next: {approved: done, rejected: wait-ci}
+  fix-ci:
+    task: ps-fix-ci
+    agent: ps-builder
+    execution: subagent
+    inputs: [pr.md, ci.md]
+    outputs: [ci-fix.md]
+    next: {done: wait-ci, blocked: fix-gate}
+  fix-gate:
+    type: human-gate
+    description: CI fixing is blocked (see ci-fix.md). Approve to stop; reject with guidance to try again.
+    inputs: [ci.md, ci-fix.md]
+    next: {approved: done, rejected: fix-ci}
+  threads:
+    task: ps-address-threads
+    agent: ps-builder
+    execution: subagent
+    inputs: [pr.md]
+    outputs: [threads.md]
+    next: {changed: wait-ci, clean: summarize}
+  summarize:
+    task: ps-summarize
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md, pr.md, ci.md, threads.md]
+    outputs: [summary.md]
+    next: done
+  done: {type: end}

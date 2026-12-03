@@ -1,0 +1,14 @@
+# Main-step role: the controller adopts it, so no model is set.
+instructionsFile: instructions.md
+skills:
+- ps-worker
+- ps-principle-never-block-on-the-human
+- ps-principle-guard-the-context-window
+- ps-principle-outcome-oriented-execution
+- ps-principle-sequence-verifiable-units
+- ps-principle-build-the-lever
+- ps-principle-encode-lessons-in-structure
+- ps-in-your-own-words
+- ps-sharpen
+- ps-figure-it-out
+- ps-show-me-your-work

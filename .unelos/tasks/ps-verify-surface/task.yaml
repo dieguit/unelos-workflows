@@ -1,0 +1,13 @@
+description: "Prove the change works on the real surface, independently of its author."
+skills:
+- app-dev
+- ps-blast-radius
+outcomes: [pass, fail, inconclusive]
+instructions: |
+  App surfaces: the desktop UI follows the app-dev skill (`pnpm dev` on http://localhost:3000 with the dev IPC mock, driven through the Playwright MCP); the CLI runs with `cargo run -q -p unelos-cli -- <args>` (binary `unelos`); core logic is covered by `cargo nextest run -p unelos-core`.
+
+  Read every input. Verify the goal on the real surface (run the app, the CLI, the request, the original repro), using the run/check instructions in brief.md's project facts. Run the proof in plan.md's "How to prove it" section (the original repro for a bug, the behavior pin for a refactor, the new behavior for a feature, each new check failing on its past mistake for a lesson), then one adjacent path that could have broken.
+
+  Write verification.md: what you ran, observed output, and the verdict. Choose `pass` only with direct evidence. Choose `fail` with exact reproduction steps. Choose `inconclusive` when the surface could not be reached or the evidence is ambiguous, and say what is missing.
+
+  On re-entry, update your outputs in place using the feedback you received.

@@ -1,0 +1,11 @@
+instructionsFile: instructions.md
+skills:
+- ps-worker
+- ps-principle-attack-the-premise
+- ps-principle-fix-root-causes
+- ps-principle-guard-the-context-window
+- ps-how
+- ps-why
+mcps:
+- "global/playwright"
+model: ps-smart

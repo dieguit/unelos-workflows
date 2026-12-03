@@ -1,0 +1,15 @@
+description: "Reproduce the reported problem on the matching surface."
+skills:
+- app-dev
+- ps-tdd
+outcomes: [reproduced, not-reproduced]
+instructions: |
+  App surfaces: the desktop UI follows the app-dev skill (`pnpm dev` on http://localhost:3000 with the dev IPC mock, driven through the Playwright MCP); the CLI runs with `cargo run -q -p unelos-cli -- <args>` (binary `unelos`); core logic is covered by `cargo nextest run -p unelos-core`.
+
+  Read brief.md. Reproduce the problem on the same surface the user saw it (CLI, browser, API, test), using the run/check instructions in brief.md's project facts. Drive it as far as you can before concluding it cannot be reached.
+
+  Write repro.md: exact steps or commands, the observed output (verbatim), the expected behavior, and environment details. If a cheap local test reproduces it, include it.
+
+  Choose `reproduced` when you observed the failure, `not-reproduced` otherwise (say what you tried and what you would need).
+
+  On re-entry, update your outputs in place using the feedback you received.

@@ -1,0 +1,9 @@
+description: "Judge the candidates blind against the rubric and recommend one."
+skills:
+- ps-arena
+instructions: |
+  Read rubric.md and candidates.md and every candidate report and artifact it points to. Refer to candidates only by label (A, B, C in the order listed).
+
+  Write verdict.md: a score table (candidate x criterion) with evidence per cell, the recommended base, at most two ideas to graft from others, and what would change your mind. Open and run the artifacts; do not judge from descriptions.
+
+  On re-entry, update your outputs in place using the feedback you received.

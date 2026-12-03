@@ -1,0 +1,44 @@
+name: ps-review
+description: "Use when you want a change reviewed: three independent reviewers, then a verifier reruns every finding and keeps only what it can show. Report only; nothing is fixed."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: risk
+  risk:
+    task: ps-assess-risk
+    agent: ps-investigator
+    execution: subagent
+    inputs: [brief.md]
+    outputs: [risk.md]
+    next: panel
+  panel:
+    type: parallel
+    inputs: [brief.md, risk.md]
+    tasks:
+    - task: ps-review-change
+      agent: ps-panel-a
+    - task: ps-review-change
+      agent: ps-panel-b
+    - task: ps-review-change
+      agent: ps-panel-c
+    outputs: [findings.md]
+    next: confirm
+  confirm:
+    task: ps-confirm-findings
+    agent: ps-verifier
+    execution: subagent
+    inputs: [brief.md, findings.md]
+    outputs: [confirmed.md]
+    next: {confirmed: summarize, none: summarize}
+  summarize:
+    task: ps-summarize
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md, risk.md, confirmed.md]
+    outputs: [summary.md]
+    next: done
+  done: {type: end}

@@ -1,0 +1,10 @@
+description: "Commit the listed files on a branch, push, and open a ready PR."
+outcomes: [opened, blocked]
+instructions: |
+  Read pr-draft.md. Use the GitHub CLI (`gh`); stop if it is missing or unauthenticated.
+
+  Create or reuse the branch named in pr-draft.md off the trunk, stage only the files pr-draft.md lists (`git add <files>`, never `-A`), commit in small logical commits, push, and open the PR ready for review (not a draft) with the title and body from pr-draft.md. Never force-push, rebase shared branches, or merge.
+
+  Write pr.md: the content of pr-draft.md plus the PR number, URL, and head SHA. Choose `opened`, or `blocked` with the reason (auth, conflicts, nothing to commit).
+
+  On re-entry, update your outputs in place using the feedback you received.

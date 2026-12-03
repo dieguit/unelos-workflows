@@ -1,0 +1,12 @@
+instructionsFile: instructions.md
+skills:
+- ps-worker
+- ps-principle-foundational-thinking
+- ps-principle-model-the-domain
+- ps-principle-boundary-discipline
+- ps-principle-type-system-discipline
+- ps-principle-redesign-from-first-principles
+- ps-principle-exhaust-the-design-space
+- ps-architect
+- ps-typescript-best-practices
+model: ps-smart

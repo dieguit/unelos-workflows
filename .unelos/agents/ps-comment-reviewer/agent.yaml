@@ -1,0 +1,5 @@
+instructionsFile: instructions.md
+skills:
+- ps-worker
+- ps-no-comments
+model: ps-fast
