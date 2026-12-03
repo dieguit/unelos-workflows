@@ -1,0 +1,43 @@
+name: ps-hillclimb
+description: "Use when you want one metric pushed toward a target over many iterations: freeze a sensitive harness, then one hypothesis per attempt, keep or revert, logged in decision.tsv. Needs a runnable workload."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: harness
+  harness:
+    task: ps-build-harness
+    agent: ps-builder
+    execution: subagent
+    inputs: [brief.md]
+    outputs: [harness.md]
+    next: {ready: baseline, no-repro: harness-gate}
+  harness-gate:
+    type: human-gate
+    description: No workload reproduces the problem (see harness.md). Approve to stop; reject with guidance to try again.
+    inputs: [harness.md]
+    next: {approved: done, rejected: harness}
+  baseline:
+    task: ps-measure-baseline
+    agent: ps-verifier
+    execution: subagent
+    inputs: [brief.md, harness.md]
+    outputs: [baseline.md]
+    next: {ready: improve, no-repro: harness}
+  improve:
+    type: workflow
+    workflow: ps-measure-loop
+    inputs: {brief.md: brief.md, baseline.md: baseline.md, plan.md: harness.md}
+    outputs: {change.md: change.md, measurement.md: measurement.md, decision.tsv: decision.tsv}
+    next: {improved: summarize, rolled-back: done}
+  summarize:
+    task: ps-summarize
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md, baseline.md, change.md, measurement.md, decision.tsv]
+    outputs: [summary.md]
+    next: done
+  done: {type: end}

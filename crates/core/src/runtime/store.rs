@@ -8,18 +8,28 @@ use std::{
 
 static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
+/// All runs live under one global directory; `project` scopes the view to one project's runs.
 pub(super) struct RunStore {
-    root: Utf8PathBuf,
+    runs_dir: Utf8PathBuf,
+    project: Option<Utf8PathBuf>,
     lock: File,
 }
 
 impl RunStore {
-    pub(super) fn open(root: &Utf8Path) -> Result<Self, RuntimeError> {
-        let root =
-            crate::project::absolute_root(root).map_err(|source| path_error(root, source))?;
-        let unelos = root.join(".unelos");
-        ensure_directory(&unelos)?;
-        let lock_path = unelos.join("runtime.lock");
+    pub(super) fn open(project_root: &Utf8Path) -> Result<Self, RuntimeError> {
+        Self::open_scoped(Some(super::canonical_project_root(project_root)?))
+    }
+
+    pub(super) fn open_global() -> Result<Self, RuntimeError> {
+        Self::open_scoped(None)
+    }
+
+    fn open_scoped(project: Option<Utf8PathBuf>) -> Result<Self, RuntimeError> {
+        let runs_dir = super::runs_dir()?;
+        let config = runs_dir.parent().expect("runs directory has a parent");
+        // The config directory itself may be a symlink (dotfile managers); its contents may not.
+        fs::create_dir_all(config).map_err(|source| path_error(config, source))?;
+        let lock_path = config.join("runtime.lock");
         reject_symlink(&lock_path)?;
         let lock = OpenOptions::new()
             .create(true)
@@ -30,25 +40,37 @@ impl RunStore {
             .map_err(|source| path_error(&lock_path, source))?;
         lock.lock()
             .map_err(|source| path_error(&lock_path, source))?;
-        Ok(Self { root, lock })
+        Ok(Self {
+            runs_dir,
+            project,
+            lock,
+        })
     }
 
-    pub(super) fn root(&self) -> &Utf8Path {
-        &self.root
+    pub(super) fn run_dir(&self, run_id: &str) -> Utf8PathBuf {
+        self.runs_dir.join(run_id)
     }
 
     pub(super) fn runs(&self) -> Result<Vec<RunState>, RuntimeError> {
-        let directory = self.root.join(".unelos/runs");
-        reject_symlink(&directory)?;
-        let entries = match fs::read_dir(&directory) {
+        let mut runs = self.all_runs()?;
+        if let Some(project) = &self.project {
+            runs.retain(|state| &state.project_root == project);
+        }
+        Ok(runs)
+    }
+
+    fn all_runs(&self) -> Result<Vec<RunState>, RuntimeError> {
+        let directory = &self.runs_dir;
+        reject_symlink(directory)?;
+        let entries = match fs::read_dir(directory) {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(vec![]),
-            Err(source) => return Err(path_error(&directory, source)),
+            Err(source) => return Err(path_error(directory, source)),
         };
         let mut runs = Vec::new();
         let mut ids = std::collections::BTreeSet::new();
         for entry in entries {
-            let entry = entry.map_err(|source| path_error(&directory, source))?;
+            let entry = entry.map_err(|source| path_error(directory, source))?;
             let path = Utf8PathBuf::from_path_buf(entry.path())
                 .map_err(|_| RuntimeError::InvalidState("run path is not UTF-8".into()))?;
             reject_symlink(&path)?;
@@ -125,8 +147,7 @@ impl RunStore {
     }
 
     pub(super) fn allocate_run_id(&self) -> Result<String, RuntimeError> {
-        let runtime = self.root.join(".unelos");
-        let counter = runtime.join("run-sequence");
+        let counter = self.runs_dir.parent().unwrap().join("run-sequence");
         reject_symlink(&counter)?;
         let bytes = match fs::read(&counter) {
             Ok(bytes) => Some(bytes),
@@ -149,10 +170,10 @@ impl RunStore {
             0
         };
 
-        let runs = runtime.join("runs");
-        ensure_directory(&runs)?;
+        let runs = &self.runs_dir;
+        ensure_directory(runs)?;
         let saved_id_max = self
-            .runs()?
+            .all_runs()?
             .iter()
             .filter_map(|saved| numeric_run_id(&saved.run_id))
             .max()
@@ -205,7 +226,7 @@ impl RunStore {
         if state.name != active.name {
             self.ensure_start_available(Some(&state.name))?;
         }
-        let run_path = self.root.join(".unelos/runs").join(&state.run_id);
+        let run_path = self.run_dir(&state.run_id);
         validate_artifacts(state, &run_path)?;
         let state_path = run_path.join("state.json");
         reject_symlink(&state_path)?;
@@ -240,12 +261,9 @@ impl RunStore {
         write: impl Fn(&Utf8Path, &[u8]) -> Result<(), RuntimeError>,
     ) -> Result<(), RuntimeError> {
         validate_state(state)?;
-        let runtime = self.root.join(".unelos");
-        ensure_directory(&runtime)?;
-        let runs = runtime.join("runs");
-        ensure_directory(&runs)?;
+        ensure_directory(&self.runs_dir)?;
         self.ensure_start_available(Some(&state.name))?;
-        let run_dir = runs.join(&state.run_id);
+        let run_dir = self.run_dir(&state.run_id);
         match fs::symlink_metadata(&run_dir) {
             Ok(_) => {
                 return Err(RuntimeError::Collision {
@@ -256,7 +274,7 @@ impl RunStore {
             Err(source) => return Err(path_error(&run_dir, source)),
         }
         if self
-            .runs()?
+            .all_runs()?
             .iter()
             .any(|saved| saved.run_id == state.run_id)
         {
@@ -605,12 +623,20 @@ mod tests {
     use super::*;
 
     fn root() -> (assert_fs::TempDir, Utf8PathBuf) {
+        super::super::isolate_test_config();
         let temp = assert_fs::TempDir::new().unwrap();
-        let path = Utf8PathBuf::from_path_buf(temp.to_path_buf()).unwrap();
+        let path = super::super::canonical_project_root(
+            &Utf8PathBuf::from_path_buf(temp.to_path_buf()).unwrap(),
+        )
+        .unwrap();
         (temp, path)
     }
 
-    fn state(name: &str) -> RunState {
+    fn runs() -> Utf8PathBuf {
+        super::super::runs_dir().unwrap()
+    }
+
+    fn state(root: &Utf8Path, name: &str) -> RunState {
         RunState {
             started_at: None,
             updated_at: None,
@@ -625,6 +651,7 @@ mod tests {
             },
             history: vec![],
             next_execution_sequence: 1,
+            project_root: root.to_owned(),
         }
     }
 
@@ -632,7 +659,7 @@ mod tests {
     fn publish_and_active_roundtrip() {
         let (_temp, root) = root();
         let store = RunStore::open(&root).unwrap();
-        let mut state = state("roundtrip");
+        let mut state = state(&root, "roundtrip");
         store.publish(&state, |_| Ok(())).unwrap();
         let saved = store.run("roundtrip").unwrap();
         state.started_at = saved.started_at;
@@ -649,6 +676,7 @@ mod tests {
             Err(RuntimeError::UnknownRun { .. })
         ));
         assert!(!root.join(".unelos/runs").exists());
+        assert!(!runs().join("missing").exists());
         assert!(!root.join(".unelos/active-run").exists());
     }
 
@@ -657,11 +685,12 @@ mod tests {
         let (_temp, root) = root();
         let store = RunStore::open(&root).unwrap();
         let runtime = root.join(".unelos");
+        fs::create_dir_all(&runtime).unwrap();
         fs::write(runtime.join("active-run"), "../outside").unwrap();
         assert!(store.runs().unwrap().is_empty());
         fs::write(runtime.join("active-run"), "missing").unwrap();
         assert!(store.run("missing").is_err());
-        let run = runtime.join("runs/malformed");
+        let run = runs().join("malformed");
         fs::create_dir_all(&run).unwrap();
         assert!(store.runs().is_err());
         fs::write(run.join("state.json"), "{").unwrap();
@@ -672,7 +701,7 @@ mod tests {
         ));
         fs::write(
             run.join("state.json"),
-            serde_json::to_vec(&state("different")).unwrap(),
+            serde_json::to_vec(&state(&root, "different")).unwrap(),
         )
         .unwrap();
         assert!(matches!(
@@ -685,26 +714,23 @@ mod tests {
     fn publish_rejects_collisions_without_changing_active_pointer() {
         let (_temp, root) = root();
         let store = RunStore::open(&root).unwrap();
-        store.publish(&state("first"), |_| Ok(())).unwrap();
-        let before = fs::read(root.join(".unelos/runs/first/state.json")).unwrap();
+        store.publish(&state(&root, "first"), |_| Ok(())).unwrap();
+        let before = fs::read(runs().join("first/state.json")).unwrap();
         assert!(matches!(
-            store.publish(&state("first"), |_| Ok(())),
+            store.publish(&state(&root, "first"), |_| Ok(())),
             Err(RuntimeError::Collision { .. })
         ));
-        assert_eq!(
-            fs::read(root.join(".unelos/runs/first/state.json")).unwrap(),
-            before
-        );
+        assert_eq!(fs::read(runs().join("first/state.json")).unwrap(), before);
     }
 
     #[test]
     fn publication_state_write_failure_preserves_prior_run_bytes() {
         let (_temp, root) = root();
         let store = RunStore::open(&root).unwrap();
-        store.publish(&state("prior"), |_| Ok(())).unwrap();
-        let prior = fs::read(root.join(".unelos/runs/prior/state.json")).unwrap();
+        store.publish(&state(&root, "prior"), |_| Ok(())).unwrap();
+        let prior = fs::read(runs().join("prior/state.json")).unwrap();
         let result = store.publish_with(
-            &state("next"),
+            &state(&root, "next"),
             |_| Ok(()),
             |path, bytes| {
                 if path.file_name() == Some("state.json") {
@@ -714,11 +740,8 @@ mod tests {
             },
         );
         assert!(result.is_err());
-        assert_eq!(
-            fs::read(root.join(".unelos/runs/prior/state.json")).unwrap(),
-            prior
-        );
-        let unpublished = root.join(".unelos/runs/next/state.json");
+        assert_eq!(fs::read(runs().join("prior/state.json")).unwrap(), prior);
+        let unpublished = runs().join("next/state.json");
         assert!(!unpublished.exists());
         assert!(!root.join(".unelos/active-run").exists());
     }
@@ -727,10 +750,10 @@ mod tests {
     fn failed_update_writer_preserves_saved_state_and_active_pointer() {
         let (_temp, root) = root();
         let store = RunStore::open(&root).unwrap();
-        let original = state("update-run");
+        let original = state(&root, "update-run");
         store.publish(&original, |_| Ok(())).unwrap();
         let original = store.run(&original.run_id).unwrap();
-        let state_path = root.join(".unelos/runs/update-run/state.json");
+        let state_path = runs().join("update-run/state.json");
         let before = fs::read(&state_path).unwrap();
         let mut changed = original.clone();
         changed.request = "changed".into();
@@ -762,8 +785,7 @@ mod tests {
         fs::write(&record.outputs[0].path, "plan").unwrap();
         let store = RunStore::open(&project_root).unwrap();
         let active = store.run("atomic-completion").unwrap();
-        let before =
-            fs::read(project_root.join(".unelos/runs/atomic-completion/state.json")).unwrap();
+        let before = fs::read(runs().join("atomic-completion/state.json")).unwrap();
         let project = crate::load_project(&project_root, "implement-feature").unwrap();
         let mut confirmed = active.clone();
         if let CurrentWork::Task(record) | CurrentWork::Parallel(record) = &mut confirmed.current {
@@ -783,13 +805,13 @@ mod tests {
         });
         assert!(error.is_err());
         assert_eq!(
-            fs::read(project_root.join(".unelos/runs/atomic-completion/state.json")).unwrap(),
+            fs::read(runs().join("atomic-completion/state.json")).unwrap(),
             before
         );
         assert!(!project_root.join(".unelos/active-run").exists());
         assert_eq!(store.run("atomic-completion").unwrap(), active);
         assert_eq!(
-            fs::read(project_root.join(".unelos/runs/atomic-completion/state.json")).unwrap(),
+            fs::read(runs().join("atomic-completion/state.json")).unwrap(),
             before
         );
     }
@@ -803,18 +825,19 @@ mod tests {
             let fixture = Utf8Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/project");
             _temp.copy_from(fixture, &["**/*"]).unwrap();
             let project = crate::load_project(&project_root, "implement-feature").unwrap();
-            let started = crate::start(&project, "atomic-gate", "Request").unwrap();
+            let name = format!("atomic-gate-{outcome}");
+            let started = crate::start(&project, &name, "Request").unwrap();
             let plan = match &started.current {
                 CurrentWork::Task(record) => record,
                 _ => unreachable!(),
             };
             fs::write(&plan.outputs[0].path, "plan").unwrap();
-            crate::confirm_outputs(&project_root, "atomic-gate", "task-1").unwrap();
-            crate::complete(&project_root, "atomic-gate", "task-1", None, None).unwrap();
+            crate::confirm_outputs(&project_root, &name, "task-1").unwrap();
+            crate::complete(&project_root, &name, "task-1", None, None).unwrap();
 
             let store = RunStore::open(&project_root).unwrap();
-            let active = store.run("atomic-gate").unwrap();
-            let state_path = project_root.join(".unelos/runs/atomic-gate/state.json");
+            let active = store.run(&name).unwrap();
+            let state_path = runs().join(&name).join("state.json");
             let before = fs::read(&state_path).unwrap();
             let project = crate::load_project(&project_root, "implement-feature").unwrap();
             let candidate =
@@ -829,7 +852,7 @@ mod tests {
             assert!(error.is_err());
             assert_eq!(fs::read(state_path).unwrap(), before);
             assert!(!project_root.join(".unelos/active-run").exists());
-            assert_eq!(store.run("atomic-gate").unwrap(), active);
+            assert_eq!(store.run(&name).unwrap(), active);
         }
     }
 
@@ -864,9 +887,10 @@ mod tests {
         let (_temp, root) = root();
         let store = RunStore::open(&root).unwrap();
         let runtime = root.join(".unelos");
-        let run = runtime.join("runs/bad-state");
+        fs::create_dir_all(&runtime).unwrap();
+        let run = runs().join("bad-state");
         fs::create_dir_all(&run).unwrap();
-        let mut saved = state("bad-state");
+        let mut saved = state(&root, "bad-state");
         saved.current = CurrentWork::Task(crate::ExecutionRecord {
             node_id: "plan".into(),
             execution_id: "gate-1".into(),
@@ -906,8 +930,8 @@ mod tests {
         use std::os::unix::fs::symlink;
         let (_temp, root) = root();
         let store = RunStore::open(&root).unwrap();
-        store.publish(&state("linked"), |_| Ok(())).unwrap();
-        let run = root.join(".unelos/runs/linked");
+        store.publish(&state(&root, "linked"), |_| Ok(())).unwrap();
+        let run = runs().join("linked");
         let backup = root.join("backup");
         fs::rename(&run, &backup).unwrap();
         symlink(&backup, &run).unwrap();
@@ -917,8 +941,9 @@ mod tests {
     #[test]
     fn existing_lock_file_is_opened_as_lock_not_treated_as_locked() {
         let (_temp, root) = root();
-        fs::create_dir_all(root.join(".unelos")).unwrap();
-        fs::write(root.join(".unelos/runtime.lock"), "").unwrap();
+        let config = runs().parent().unwrap().to_owned();
+        fs::create_dir_all(&config).unwrap();
+        fs::write(config.join("runtime.lock"), "").unwrap();
         assert!(RunStore::open(&root).is_ok());
     }
 }

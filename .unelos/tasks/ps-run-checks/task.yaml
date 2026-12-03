@@ -1,0 +1,12 @@
+description: "Run the project's checks and report results verbatim."
+outcomes: [pass, fail]
+instructions: |
+  Project checks (from .github/workflows/rust.yml and package.json), run from the repo root. Run the Rust block when Rust files changed, the frontend block when src/, integrations/ or frontend config changed, both when unsure:
+  - Rust: `cargo fmt --all -- --check`; `cargo clippy --locked -p unelos-core -p unelos-cli --all-targets -- -D warnings`; `cargo nextest run --locked --no-fail-fast -p unelos-core -p unelos-cli`; `cargo test --locked -p unelos-core --doc`; `cargo clippy --locked -p tauri-native --all-targets -- -D warnings` (if it fails only because src-tauri/binaries/unelos is missing, run `sh scripts/build-sidecar.sh` once and retry).
+  - Frontend: `pnpm typecheck`; `pnpm lint`; `pnpm test`; `pnpm build`. Lint has pre-existing errors on main: only lint errors in files changed on this branch (`git diff --name-only main...HEAD` plus uncommitted) count; list the rest as pre-existing.
+
+  Run only the build, lint, typecheck and test commands listed in brief.md's project facts, scoped to the change when the project supports it. Do not guess commands the project does not define: a check marked unknown or missing is listed as "not available", not run and not a failure. Do not fix anything and do not retry a failure to make it pass.
+
+  Write checks.md: each command, its exit status, and the relevant output, then the checks that are not available. A listed command that fails or cannot run is a failure with the reason. Choose `pass` only when every listed command passed, else `fail`.
+
+  On re-entry, update your outputs in place using the feedback you received.

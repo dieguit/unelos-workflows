@@ -1,0 +1,9 @@
+description: "Review the change independently and report only findings you can show."
+skills:
+- ps-interrogate
+instructions: |
+  Read brief.md and risk.md. Review the change for bugs a user would hit, broken contracts, missing tests for risky paths, and regressions. Try to break the risk questions.
+
+  Write your report with one entry per finding: severity, file:line, what breaks, and runnable evidence (a command or steps plus the observed output) or the label "unproven". Do not edit project files; put any scratch scripts in your report directory. End with PASS, ISSUES, or BLOCKED.
+
+  On re-entry, update your outputs in place using the feedback you received.

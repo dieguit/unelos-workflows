@@ -1,0 +1,13 @@
+description: "Summarize the run for the user: what changed, evidence, open decisions, next step."
+skills:
+- ps-technical-writing
+- ps-unslop
+- ps-ketchup
+instructions: |
+  Read every input. Write summary.md:
+  - What changed for the user, in two or three sentences.
+  - Evidence: each claim with the artifact that proves it (checks, verification, findings).
+  - Open decisions and risks.
+  - Next step: the suggested follow-up, such as reviewing with ps-review or delivering through the project's PR workflow. Nothing has been committed or pushed unless an artifact says so.
+
+  On re-entry, update your outputs in place using the feedback you received.

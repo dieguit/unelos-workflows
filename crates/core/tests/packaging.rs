@@ -10,6 +10,7 @@ fn put(root: &Utf8Path, relative: &str, text: &str) {
 }
 
 fn project() -> (TempDir, Utf8PathBuf) {
+    support::isolate_config();
     let temp = TempDir::new().unwrap();
     let root = Utf8PathBuf::from_path_buf(temp.path().to_owned()).unwrap();
     put(&root, ".unelos/project.yaml", "# Keep settings\n{}\n");
@@ -625,3 +626,5 @@ fn import_preflight_rejects_symlinked_resources_and_destinations() {
             .exists());
     }
 }
+
+mod support;

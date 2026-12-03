@@ -1,0 +1,10 @@
+description: "Run the verification skill end to end exactly as written."
+skills:
+- ps-principle-prove-it-works
+outcomes: [pass, fail, inconclusive]
+instructions: |
+  Read journeys.md and change.md, then follow the skill literally, every journey, on the real surface. Do not fill gaps from your own knowledge: a step you had to guess is a failure of the skill.
+
+  Write verification.md: per journey, the commands or actions, observed output, and pass/fail. Choose `pass` only when every journey passed as written, `fail` with the exact step that broke, or `inconclusive` when the surface could not be reached.
+
+  On re-entry, update your outputs in place using the feedback you received.

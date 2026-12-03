@@ -1,0 +1,9 @@
+description: "Pin current behavior before structure moves."
+skills:
+- ps-principle-test-behavior-not-implementation
+instructions: |
+  Read brief.md. Trace the code in scope and write a characterization test, snapshot, or equivalence script that captures its current observable behavior through public interfaces. Type checks and lint are not a pin. Run it and confirm it passes on the current code.
+
+  Write pin.md: what the pin covers and does not, how to run it, and its passing output. Add the pin to the project's tests when it belongs there; otherwise keep it under the scratch folder named in brief.md and give its path.
+
+  On re-entry, update your outputs in place using the feedback you received.

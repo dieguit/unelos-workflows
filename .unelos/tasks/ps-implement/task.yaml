@@ -1,0 +1,13 @@
+description: "Make the scoped change, recording every touched file."
+skills:
+- ps-principle-migrate-callers-then-delete-legacy-apis
+- ps-principle-make-operations-idempotent
+outcomes: [done, blocked]
+instructions: |
+  Read every input; feedback from a failed check or verification is the priority. Implement the smallest change that meets brief.md and plan.md (a design, a diagnosed cause, a refactor target, or a lesson plan). Stay in scope.
+
+  Write change.md: what you changed and why, every file touched (for review and rollback), tests added or changed, and an `Attempts:` line counting implement rounds in this run.
+
+  Choose `done` when the change is in place. Choose `blocked` when you cannot proceed without a human decision, or when this is the fifth round after failed checks or verification (a prompt-level cap: Unelos does not count visits). Explain the blocker in change.md. Do not commit or push.
+
+  On re-entry, update your outputs in place using the feedback you received.

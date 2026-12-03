@@ -1,0 +1,14 @@
+description: "Map how to drive, observe, and isolate the app, and the journeys to verify."
+skills:
+- app-dev
+- ps-how
+instructions: |
+  App surfaces: the desktop UI follows the app-dev skill (`pnpm dev` on http://localhost:3000 with the dev IPC mock, driven through the Playwright MCP); the CLI runs with `cargo run -q -p unelos-cli -- <args>` (binary `unelos`); core logic is covered by `cargo nextest run -p unelos-core`.
+
+  Read brief.md, including its project facts. Find how to drive the app's real surface (CLI, browser through an MCP, API), how to observe results, and how to isolate state between runs (test data, temp dirs, reset commands). List the user journeys worth verifying, most important first.
+
+  If a verification skill already exists (named in the brief or found under .unelos/skills/), compare it against features changed since it was written and list the drift.
+
+  Write journeys.md with all of the above and the target skill path (default `.unelos/skills/<project>-verify/SKILL.md`). Do not edit files.
+
+  On re-entry, update your outputs in place using the feedback you received.

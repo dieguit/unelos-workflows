@@ -47,6 +47,7 @@ pub struct RunState {
     pub current: CurrentWork,
     pub history: Vec<CompletedExecution>,
     pub next_execution_sequence: u64,
+    pub project_root: Utf8PathBuf,
 }
 
 impl RunState {
@@ -162,6 +163,30 @@ pub enum RuntimeError {
     StaleRun { expected: String, current: String },
     #[error("wrong Node {expected:?}; current Node is {current:?}")]
     WrongNode { expected: String, current: String },
+    #[error("cannot locate the global config directory: {0}")]
+    ConfigDir(String),
+}
+
+/// Absolute `config_dir()/runs`; the only place that decides where runs live.
+pub fn runs_dir() -> Result<Utf8PathBuf, RuntimeError> {
+    let config = crate::global_config::config_dir()
+        .map_err(|error| RuntimeError::ConfigDir(error.message))?;
+    let config =
+        crate::project::absolute_root(&config).map_err(|source| path_error(&config, source))?;
+    Ok(config.join("runs"))
+}
+
+pub fn run_dir(run_id: &str) -> Result<Utf8PathBuf, RuntimeError> {
+    Ok(runs_dir()?.join(run_id))
+}
+
+pub(crate) fn canonical_project_root(root: &Utf8Path) -> Result<Utf8PathBuf, RuntimeError> {
+    let absolute =
+        crate::project::absolute_root(root).map_err(|source| path_error(root, source))?;
+    let canonical =
+        std::fs::canonicalize(&absolute).map_err(|source| path_error(&absolute, source))?;
+    Utf8PathBuf::from_path_buf(canonical)
+        .map_err(|_| RuntimeError::InvalidState(format!("project root is not UTF-8: {absolute}")))
 }
 
 pub(crate) fn valid_run_name(name: &str) -> bool {
@@ -290,6 +315,7 @@ fn prepare_start_state(
         },
         history: vec![],
         next_execution_sequence: 1,
+        project_root: canonical_project_root(&project.project_root)?,
     };
     let state = artifacts::prepare_work(project, &state, node_id, None)?;
     crate::build_work_packet(project, artifacts::runtime_input(&state, project)?)?;
@@ -313,14 +339,16 @@ pub fn status(project_root: &Utf8Path, run_id: &str) -> Result<RunState, Runtime
     let store = store::RunStore::open(project_root)?;
     let state = store.run(run_id)?;
     if state.inline {
-        load_run_project(store.root(), &state)?;
+        load_run_project(&state)?;
     }
     Ok(state)
 }
 
-fn load_run_project(root: &Utf8Path, state: &RunState) -> Result<LoadedProject, RuntimeError> {
+fn load_run_project(state: &RunState) -> Result<LoadedProject, RuntimeError> {
+    let root = &state.project_root;
     Ok(if state.inline {
-        crate::project::load_inline_project(root, &state.run_id, None)?
+        let workflow = run_dir(&state.run_id)?.join("workflow.yaml");
+        crate::project::load_inline_project(root, &workflow, None)?
     } else {
         crate::load_project(root, &state.workflow_name)?
     })
@@ -361,18 +389,15 @@ pub fn verify_outputs(
 ) -> Result<(), RuntimeError> {
     let store = store::RunStore::open(project_root)?;
     let state = store.run(run_id)?;
-    verify_work_outputs(project_root, &state, expected_execution_id)
+    verify_work_outputs(&state, expected_execution_id)
 }
 
 /// Verifies caller-supplied prepared state, not a persisted progression operation.
 pub fn verify_work_outputs(
-    project_root: &Utf8Path,
     state: &RunState,
     expected_execution_id: &str,
 ) -> Result<(), RuntimeError> {
-    let root = crate::project::absolute_root(project_root)
-        .map_err(|source| path_error(project_root, source))?;
-    let run_path = root.join(".unelos/runs").join(&state.run_id);
+    let run_path = run_dir(&state.run_id)?;
     store::validate_state(state)?;
     store::validate_artifacts(state, &run_path)?;
     state.expect_execution(expected_execution_id)?;
@@ -408,7 +433,7 @@ pub fn verify_work_outputs(
 pub fn next(project_root: &Utf8Path, run_id: &str) -> Result<WorkPacket, RuntimeError> {
     let store = store::RunStore::open(project_root)?;
     let state = store.run(run_id)?;
-    let project = load_run_project(store.root(), &state)?;
+    let project = load_run_project(&state)?;
     crate::validate_project(&project)?;
     packet_for_state(&project, &state)
 }
@@ -430,11 +455,7 @@ fn packet_for_snapshot(
             let input = WorkRuntimeInput::Finished {
                 run_id: state.run_id.clone(),
                 node_id: node_id.clone(),
-                ledger_path: project
-                    .project_root
-                    .join(".unelos/runs")
-                    .join(&state.run_id)
-                    .join("ledger.md"),
+                ledger_path: run_dir(&state.run_id)?.join("ledger.md"),
             };
             return Ok(crate::build_work_packet(project, input)?);
         }
@@ -447,11 +468,7 @@ fn packet_for_snapshot(
         .nodes
         .get(&record.node_id)
         .ok_or_else(|| mismatch(&record.node_id, "current Node was removed"))?;
-    let ledger_path = project
-        .project_root
-        .join(".unelos/runs")
-        .join(&state.run_id)
-        .join("ledger.md");
+    let ledger_path = run_dir(&state.run_id)?.join("ledger.md");
     let input = match (&state.current, node) {
         (CurrentWork::Task(_), NodeDefinition::Task(task)) => {
             if !same_input_names(&task.inputs, &record.inputs, &project.workflow.inputs) {
@@ -692,6 +709,17 @@ fn output_directories(base: &Utf8Path, outputs: &[ArtifactReference]) -> Vec<Utf
     dirs
 }
 
+/// Points this test process at a private global config so runs never reach the real one.
+#[cfg(test)]
+pub(crate) fn isolate_test_config() {
+    static CONFIG: std::sync::OnceLock<assert_fs::TempDir> = std::sync::OnceLock::new();
+    CONFIG.get_or_init(|| {
+        let config = assert_fs::TempDir::new().unwrap();
+        std::env::set_var("UNELOS_CONFIG_DIR", config.path());
+        config
+    });
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -719,6 +747,7 @@ mod tests {
             },
             history: vec![],
             next_execution_sequence: 1,
+            project_root: "/project".into(),
         }
     }
 

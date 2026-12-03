@@ -1,0 +1,11 @@
+instructionsFile: instructions.md
+skills:
+- ps-worker
+- ps-principle-prove-it-works
+- ps-principle-minimize-reader-load
+- ps-principle-laziness-protocol
+- ps-interrogate
+- ps-arena
+- ps-swarm
+- ps-blast-radius
+model: ps-panel-b

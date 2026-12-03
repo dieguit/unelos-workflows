@@ -105,8 +105,8 @@ pub use runtime::{
     approve, approve_node, complete, complete_node, confirm_outputs, delete_run, execution_mutate,
     execution_new, execution_next, execution_resume, execution_runs, execution_start,
     execution_start_inline, get_run, get_run_workflow, list_runs, next, prepare_work,
-    read_run_artifact, reject, reject_node, rename_run, start, start_workflow, status,
-    verify_outputs, verify_work_outputs, CompletedExecution, CurrentWork, ExecutionRecord,
+    read_run_artifact, reject, reject_node, rename_run, run_dir, runs_dir, start, start_workflow,
+    status, verify_outputs, verify_work_outputs, CompletedExecution, CurrentWork, ExecutionRecord,
     InlineStep, RunDetails, RunListItem, RunState, RuntimeError,
 };
 pub use settings::{Settings, SettingsError};

@@ -7,6 +7,7 @@ use unelos_core::{
 };
 
 fn fixture() -> (TempDir, Utf8PathBuf) {
+    support::isolate_config();
     let temp = TempDir::new().unwrap();
     temp.copy_from(
         Utf8Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/project"),
@@ -62,6 +63,7 @@ fn creates_workflows_with_free_ids_and_requires_an_agent_before_save() {
 }
 
 fn parallel_fixture() -> (TempDir, Utf8PathBuf) {
+    support::isolate_config();
     let (temp, root) = fixture();
     fs::write(
         root.join(".unelos/workflows/implement-feature.yaml"),
@@ -464,7 +466,9 @@ fn stored_run_blocks_rename_but_not_metadata_edits_and_bad_store_fails_closed() 
     unelos_core::start(&project, "existing-run", "request").unwrap();
     let path = root.join(format!(".unelos/workflows/{id}.yaml"));
     let original = fs::read(&path).unwrap();
-    let state_path = root.join(".unelos/runs/existing-run/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("existing-run/state.json");
     let state = fs::read(&state_path).unwrap();
     let mut settings = draft(get_workflow(&root, id).unwrap());
     settings.settings.name = "renamed".into();
@@ -574,6 +578,7 @@ fn main_agent_settings_warn_without_blocking_save_or_start() {
 }
 
 fn workflow_call_fixture() -> (TempDir, Utf8PathBuf) {
+    support::isolate_config();
     let (temp, root) = fixture();
     fs::write(
         root.join(".unelos/workflows/react-component.yaml"),
@@ -826,7 +831,9 @@ fn step_rename_is_blocked_by_stored_runs() {
         .contains("in-progress runs"));
     assert_eq!(fs::read(&path).unwrap(), original);
     // A finished run no longer blocks step renames.
-    let state_path = root.join(".unelos/runs/existing-run/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("existing-run/state.json");
     let mut state: serde_json::Value =
         serde_json::from_slice(&fs::read(&state_path).unwrap()).unwrap();
     state["current"] = serde_json::json!({"kind": "finished", "nodeId": "done"});
@@ -876,3 +883,5 @@ fn removed_producer_input_is_removed_from_parallel_on_save() {
     expected.as_mapping_mut().unwrap().remove("inputs");
     assert_eq!(after["nodes"]["workers"], expected);
 }
+
+mod support;

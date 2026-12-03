@@ -1,0 +1,45 @@
+name: ps-measure-loop
+description: "Sub-workflow called by ps-perf-fix and ps-hillclimb: one attempt at a time, checks, measure, keep or revert, until the target is met or the cap is reached."
+start: attempt
+inputs: [brief.md, baseline.md, plan.md]
+nodes:
+  attempt:
+    task: ps-attempt-change
+    agent: ps-builder
+    execution: subagent
+    inputs: [brief.md, baseline.md, plan.md]
+    outputs: [change.md]
+    next: {done: checks, blocked: blocked-gate}
+  blocked-gate:
+    type: human-gate
+    description: No grounded hypothesis is left (see change.md). Approve to roll back this run's changes; reject with a new idea to try.
+    inputs: [change.md]
+    next: {approved: rollback, rejected: attempt}
+  checks:
+    task: ps-run-checks
+    agent: ps-verifier
+    execution: subagent
+    inputs: [brief.md, change.md]
+    outputs: [checks.md]
+    next: {pass: measure, fail: attempt}
+  measure:
+    task: ps-measure
+    agent: ps-verifier
+    execution: subagent
+    inputs: [baseline.md, change.md, checks.md]
+    outputs: [measurement.md, decision.tsv]
+    next: {target-met: improved, keep-going: attempt, exhausted: exhausted-gate}
+  exhausted-gate:
+    type: human-gate
+    description: Target not met within the attempt cap (see measurement.md, decision.tsv). Approve to keep the kept attempts; reject to roll back every change of this run.
+    inputs: [measurement.md, decision.tsv, change.md]
+    next: {approved: improved, rejected: rollback}
+  rollback:
+    task: ps-rollback
+    agent: ps-builder
+    execution: subagent
+    inputs: [change.md]
+    outputs: [rollback.md]
+    next: rolled-back
+  improved: {type: end}
+  rolled-back: {type: end}

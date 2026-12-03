@@ -17,10 +17,7 @@ pub(super) fn prepare_work(
         RuntimeError::InvalidState(format!("Workflow Node {node_id:?} is missing"))
     })?;
     super::check_node_id(node_id, "Node")?;
-    let run_dir = project
-        .project_root
-        .join(".unelos/runs")
-        .join(&state.run_id);
+    let run_dir = super::run_dir(&state.run_id)?;
     store::validate_artifacts(state, &run_dir)?;
     let mut candidate = state.clone();
     candidate.current = match node {
@@ -262,11 +259,7 @@ pub(super) fn runtime_input(
     state: &RunState,
     project: &LoadedProject,
 ) -> Result<WorkRuntimeInput, RuntimeError> {
-    let ledger_path = project
-        .project_root
-        .join(".unelos/runs")
-        .join(&state.run_id)
-        .join("ledger.md");
+    let ledger_path = super::run_dir(&state.run_id)?.join("ledger.md");
     match &state.current {
         CurrentWork::Task(record) => Ok(WorkRuntimeInput::Task {
             input: task_input(state, record, project),

@@ -13,18 +13,18 @@ import { Route as IndexRouteImport } from "./routes/index"
 import { Route as AgentsIndexRouteImport } from "./routes/agents/index"
 import { Route as GlobalAgentsIndexRouteImport } from "./routes/global-agents/index"
 import { Route as GlobalMcpsIndexRouteImport } from "./routes/global-mcps/index"
+import { Route as GlobalRunsIndexRouteImport } from "./routes/global-runs/index"
 import { Route as GlobalSkillsIndexRouteImport } from "./routes/global-skills/index"
 import { Route as GlobalTasksIndexRouteImport } from "./routes/global-tasks/index"
 import { Route as GlobalWorkflowsIndexRouteImport } from "./routes/global-workflows/index"
 import { Route as HarnessesIndexRouteImport } from "./routes/harnesses/index"
 import { Route as McpsIndexRouteImport } from "./routes/mcps/index"
 import { Route as ModelMappingsIndexRouteImport } from "./routes/model-mappings/index"
-import { Route as RunsIndexRouteImport } from "./routes/runs/index"
 import { Route as SettingsIndexRouteImport } from "./routes/settings/index"
 import { Route as SkillsIndexRouteImport } from "./routes/skills/index"
 import { Route as TasksIndexRouteImport } from "./routes/tasks/index"
 import { Route as WorkflowsIndexRouteImport } from "./routes/workflows/index"
-import { Route as RunsRunIdIndexRouteImport } from "./routes/runs/$runId/index"
+import { Route as GlobalRunsRunIdIndexRouteImport } from "./routes/global-runs/$runId/index"
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -44,6 +44,11 @@ const GlobalAgentsIndexRoute = GlobalAgentsIndexRouteImport.update({
 const GlobalMcpsIndexRoute = GlobalMcpsIndexRouteImport.update({
   id: "/global-mcps/",
   path: "/global-mcps/",
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GlobalRunsIndexRoute = GlobalRunsIndexRouteImport.update({
+  id: "/global-runs/",
+  path: "/global-runs/",
   getParentRoute: () => rootRouteImport,
 } as any)
 const GlobalSkillsIndexRoute = GlobalSkillsIndexRouteImport.update({
@@ -76,11 +81,6 @@ const ModelMappingsIndexRoute = ModelMappingsIndexRouteImport.update({
   path: "/model-mappings/",
   getParentRoute: () => rootRouteImport,
 } as any)
-const RunsIndexRoute = RunsIndexRouteImport.update({
-  id: "/runs/",
-  path: "/runs/",
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
   id: "/settings/",
   path: "/settings/",
@@ -101,9 +101,9 @@ const WorkflowsIndexRoute = WorkflowsIndexRouteImport.update({
   path: "/workflows/",
   getParentRoute: () => rootRouteImport,
 } as any)
-const RunsRunIdIndexRoute = RunsRunIdIndexRouteImport.update({
-  id: "/runs/$runId/",
-  path: "/runs/$runId/",
+const GlobalRunsRunIdIndexRoute = GlobalRunsRunIdIndexRouteImport.update({
+  id: "/global-runs/$runId/",
+  path: "/global-runs/$runId/",
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -112,36 +112,36 @@ export interface FileRoutesByFullPath {
   "/agents/": typeof AgentsIndexRoute
   "/global-agents/": typeof GlobalAgentsIndexRoute
   "/global-mcps/": typeof GlobalMcpsIndexRoute
+  "/global-runs/": typeof GlobalRunsIndexRoute
   "/global-skills/": typeof GlobalSkillsIndexRoute
   "/global-tasks/": typeof GlobalTasksIndexRoute
   "/global-workflows/": typeof GlobalWorkflowsIndexRoute
   "/harnesses/": typeof HarnessesIndexRoute
   "/mcps/": typeof McpsIndexRoute
   "/model-mappings/": typeof ModelMappingsIndexRoute
-  "/runs/": typeof RunsIndexRoute
   "/settings/": typeof SettingsIndexRoute
   "/skills/": typeof SkillsIndexRoute
   "/tasks/": typeof TasksIndexRoute
   "/workflows/": typeof WorkflowsIndexRoute
-  "/runs/$runId/": typeof RunsRunIdIndexRoute
+  "/global-runs/$runId/": typeof GlobalRunsRunIdIndexRoute
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/agents": typeof AgentsIndexRoute
   "/global-agents": typeof GlobalAgentsIndexRoute
   "/global-mcps": typeof GlobalMcpsIndexRoute
+  "/global-runs": typeof GlobalRunsIndexRoute
   "/global-skills": typeof GlobalSkillsIndexRoute
   "/global-tasks": typeof GlobalTasksIndexRoute
   "/global-workflows": typeof GlobalWorkflowsIndexRoute
   "/harnesses": typeof HarnessesIndexRoute
   "/mcps": typeof McpsIndexRoute
   "/model-mappings": typeof ModelMappingsIndexRoute
-  "/runs": typeof RunsIndexRoute
   "/settings": typeof SettingsIndexRoute
   "/skills": typeof SkillsIndexRoute
   "/tasks": typeof TasksIndexRoute
   "/workflows": typeof WorkflowsIndexRoute
-  "/runs/$runId": typeof RunsRunIdIndexRoute
+  "/global-runs/$runId": typeof GlobalRunsRunIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -149,18 +149,18 @@ export interface FileRoutesById {
   "/agents/": typeof AgentsIndexRoute
   "/global-agents/": typeof GlobalAgentsIndexRoute
   "/global-mcps/": typeof GlobalMcpsIndexRoute
+  "/global-runs/": typeof GlobalRunsIndexRoute
   "/global-skills/": typeof GlobalSkillsIndexRoute
   "/global-tasks/": typeof GlobalTasksIndexRoute
   "/global-workflows/": typeof GlobalWorkflowsIndexRoute
   "/harnesses/": typeof HarnessesIndexRoute
   "/mcps/": typeof McpsIndexRoute
   "/model-mappings/": typeof ModelMappingsIndexRoute
-  "/runs/": typeof RunsIndexRoute
   "/settings/": typeof SettingsIndexRoute
   "/skills/": typeof SkillsIndexRoute
   "/tasks/": typeof TasksIndexRoute
   "/workflows/": typeof WorkflowsIndexRoute
-  "/runs/$runId/": typeof RunsRunIdIndexRoute
+  "/global-runs/$runId/": typeof GlobalRunsRunIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -169,54 +169,54 @@ export interface FileRouteTypes {
     | "/agents/"
     | "/global-agents/"
     | "/global-mcps/"
+    | "/global-runs/"
     | "/global-skills/"
     | "/global-tasks/"
     | "/global-workflows/"
     | "/harnesses/"
     | "/mcps/"
     | "/model-mappings/"
-    | "/runs/"
     | "/settings/"
     | "/skills/"
     | "/tasks/"
     | "/workflows/"
-    | "/runs/$runId/"
+    | "/global-runs/$runId/"
   fileRoutesByTo: FileRoutesByTo
   to:
     | "/"
     | "/agents"
     | "/global-agents"
     | "/global-mcps"
+    | "/global-runs"
     | "/global-skills"
     | "/global-tasks"
     | "/global-workflows"
     | "/harnesses"
     | "/mcps"
     | "/model-mappings"
-    | "/runs"
     | "/settings"
     | "/skills"
     | "/tasks"
     | "/workflows"
-    | "/runs/$runId"
+    | "/global-runs/$runId"
   id:
     | "__root__"
     | "/"
     | "/agents/"
     | "/global-agents/"
     | "/global-mcps/"
+    | "/global-runs/"
     | "/global-skills/"
     | "/global-tasks/"
     | "/global-workflows/"
     | "/harnesses/"
     | "/mcps/"
     | "/model-mappings/"
-    | "/runs/"
     | "/settings/"
     | "/skills/"
     | "/tasks/"
     | "/workflows/"
-    | "/runs/$runId/"
+    | "/global-runs/$runId/"
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -224,18 +224,18 @@ export interface RootRouteChildren {
   AgentsIndexRoute: typeof AgentsIndexRoute
   GlobalAgentsIndexRoute: typeof GlobalAgentsIndexRoute
   GlobalMcpsIndexRoute: typeof GlobalMcpsIndexRoute
+  GlobalRunsIndexRoute: typeof GlobalRunsIndexRoute
   GlobalSkillsIndexRoute: typeof GlobalSkillsIndexRoute
   GlobalTasksIndexRoute: typeof GlobalTasksIndexRoute
   GlobalWorkflowsIndexRoute: typeof GlobalWorkflowsIndexRoute
   HarnessesIndexRoute: typeof HarnessesIndexRoute
   McpsIndexRoute: typeof McpsIndexRoute
   ModelMappingsIndexRoute: typeof ModelMappingsIndexRoute
-  RunsIndexRoute: typeof RunsIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
   SkillsIndexRoute: typeof SkillsIndexRoute
   TasksIndexRoute: typeof TasksIndexRoute
   WorkflowsIndexRoute: typeof WorkflowsIndexRoute
-  RunsRunIdIndexRoute: typeof RunsRunIdIndexRoute
+  GlobalRunsRunIdIndexRoute: typeof GlobalRunsRunIdIndexRoute
 }
 
 declare module "@tanstack/react-router" {
@@ -266,6 +266,13 @@ declare module "@tanstack/react-router" {
       path: "/global-mcps"
       fullPath: "/global-mcps/"
       preLoaderRoute: typeof GlobalMcpsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    "/global-runs/": {
+      id: "/global-runs/"
+      path: "/global-runs"
+      fullPath: "/global-runs/"
+      preLoaderRoute: typeof GlobalRunsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     "/global-skills/": {
@@ -310,13 +317,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ModelMappingsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    "/runs/": {
-      id: "/runs/"
-      path: "/runs"
-      fullPath: "/runs/"
-      preLoaderRoute: typeof RunsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     "/settings/": {
       id: "/settings/"
       path: "/settings"
@@ -345,11 +345,11 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof WorkflowsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    "/runs/$runId/": {
-      id: "/runs/$runId/"
-      path: "/runs/$runId"
-      fullPath: "/runs/$runId/"
-      preLoaderRoute: typeof RunsRunIdIndexRouteImport
+    "/global-runs/$runId/": {
+      id: "/global-runs/$runId/"
+      path: "/global-runs/$runId"
+      fullPath: "/global-runs/$runId/"
+      preLoaderRoute: typeof GlobalRunsRunIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -360,18 +360,18 @@ const rootRouteChildren: RootRouteChildren = {
   AgentsIndexRoute: AgentsIndexRoute,
   GlobalAgentsIndexRoute: GlobalAgentsIndexRoute,
   GlobalMcpsIndexRoute: GlobalMcpsIndexRoute,
+  GlobalRunsIndexRoute: GlobalRunsIndexRoute,
   GlobalSkillsIndexRoute: GlobalSkillsIndexRoute,
   GlobalTasksIndexRoute: GlobalTasksIndexRoute,
   GlobalWorkflowsIndexRoute: GlobalWorkflowsIndexRoute,
   HarnessesIndexRoute: HarnessesIndexRoute,
   McpsIndexRoute: McpsIndexRoute,
   ModelMappingsIndexRoute: ModelMappingsIndexRoute,
-  RunsIndexRoute: RunsIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
   SkillsIndexRoute: SkillsIndexRoute,
   TasksIndexRoute: TasksIndexRoute,
   WorkflowsIndexRoute: WorkflowsIndexRoute,
-  RunsRunIdIndexRoute: RunsRunIdIndexRoute,
+  GlobalRunsRunIdIndexRoute: GlobalRunsRunIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

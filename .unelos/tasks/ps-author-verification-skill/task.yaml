@@ -1,0 +1,10 @@
+description: "Write or update the project's verification skill."
+skills:
+- ps-technical-writing
+- ps-principle-encode-lessons-in-structure
+instructions: |
+  Read journeys.md and any feedback. Write or update the skill at the path in journeys.md: frontmatter with name (the folder name) and description, then setup, how to drive and observe the surface, isolation and cleanup, and one section per journey with exact steps and the pass predicate. Keep a feature map of what each journey covers.
+
+  Write change.md listing files touched. Correct only what a failed run or feedback proved wrong.
+
+  On re-entry, update your outputs in place using the feedback you received.

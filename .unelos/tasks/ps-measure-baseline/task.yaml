@@ -1,0 +1,11 @@
+description: "Measure the baseline with the agreed method and set the attempt cap."
+skills:
+- ps-benchmark-checklist
+- ps-principle-explain-the-number
+outcomes: [ready, no-repro]
+instructions: |
+  Read every input. Use harness.md when present; otherwise define the metric, target, and an exact measurement command (profiler, benchmark, timing script) that captures the user's complaint. Run it enough times to know the spread, and vet the number with ps-benchmark-checklist (what limits it, whether it measured the real work).
+
+  Write baseline.md: metric, direction, target, command, runs, median and spread, limiter, and `Attempt cap:` (default 7 for a one-off perf fix, 10 for a hillclimb unless the brief says otherwise). Choose `ready`, or `no-repro` when the baseline does not show the problem.
+
+  On re-entry, update your outputs in place using the feedback you received.

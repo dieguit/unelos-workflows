@@ -114,6 +114,56 @@ fn enabled() -> Result<bool> {
     }
 }
 
+/// Workers write artifacts under the global runs directory, outside the project, and Claude Code
+/// prompts for every path outside its working and additional directories.
+pub(super) fn set_runs_directory(grant: bool) -> Result<()> {
+    let path = Claude
+        .config_dir()
+        .ok_or_else(|| error("config_dir_missing", "Set CLAUDE_CONFIG_DIR or HOME"))?
+        .join("settings.json");
+    let runs = Value::from(
+        crate::runs_dir()
+            .map_err(|e| error("config_dir_missing", e))?
+            .as_str(),
+    );
+    let mut settings: Value = match fs::read(&path) {
+        Ok(bytes) => {
+            serde_json::from_slice(&bytes).map_err(|e| error("invalid_claude_config", e))?
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
+        Err(e) => return Err(io_error(e)),
+    };
+    let directories = settings
+        .as_object_mut()
+        .and_then(|settings| {
+            settings
+                .entry("permissions")
+                .or_insert_with(|| json!({}))
+                .as_object_mut()
+        })
+        .and_then(|permissions| {
+            permissions
+                .entry("additionalDirectories")
+                .or_insert_with(|| json!([]))
+                .as_array_mut()
+        })
+        .ok_or_else(|| {
+            error(
+                "invalid_claude_config",
+                "permissions.additionalDirectories must be a list",
+            )
+        })?;
+    match (grant, directories.contains(&runs)) {
+        (true, false) => directories.push(runs),
+        (false, true) => directories.retain(|directory| directory != &runs),
+        _ => return Ok(()),
+    }
+    atomic_write(
+        &path,
+        &serde_json::to_vec_pretty(&settings).map_err(io_error)?,
+    )
+}
+
 fn contains_id(value: &Value, id: &str) -> bool {
     match value {
         Value::String(s) => s == id,
@@ -291,6 +341,7 @@ impl HarnessAdapter for Claude {
         if !enabled()? {
             cli(&["plugin", "enable", PLUGIN, "--scope", "user"])?;
         }
+        set_runs_directory(true)?;
         Ok(record)
     }
     fn uninstall(&self, _cx: &Ctx) -> Result<()> {
@@ -320,6 +371,7 @@ impl HarnessAdapter for Claude {
                     "user",
                 ])?;
             }
+            set_runs_directory(false)?;
             for file in &record.files {
                 match fs::remove_file(file) {
                     Ok(()) => (),

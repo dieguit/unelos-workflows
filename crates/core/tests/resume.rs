@@ -3,6 +3,7 @@ use camino::{Utf8Path, Utf8PathBuf};
 use unelos_core::*;
 
 fn fixture() -> (TempDir, Utf8PathBuf) {
+    support::isolate_config();
     let temp = TempDir::new().unwrap();
     let root = Utf8Path::from_path(temp.path()).unwrap().to_owned();
     install_workflow(
@@ -39,7 +40,7 @@ fn fresh_entry_delivers_descriptions_and_zero_based_opt_out_instructions() {
     assert!(instructions.contains("0. Continue without Unelos"));
     assert!(instructions.contains("Accept a number, a name"));
     assert!(instructions.contains("requestedAction"));
-    assert!(!root.join(".unelos/runs").exists());
+    assert!(!unelos_core::runs_dir().unwrap().exists());
 }
 
 #[test]
@@ -49,13 +50,19 @@ fn fresh_entry_never_selects_history_and_resume_is_read_only() {
     let b = execution_start(&root, "simple-plan-execute-review", Some("second-run"), "").unwrap();
     let a_id = a.run_id.as_deref().unwrap();
     let b_id = b.run_id.as_deref().unwrap();
-    let ledger = root.join(".unelos/runs").join(a_id).join("ledger.md");
+    let ledger = unelos_core::runs_dir()
+        .unwrap()
+        .join(a_id)
+        .join("ledger.md");
     std::fs::write(
         &ledger,
         "## Brief\nChange A\n\n## Progress\nInterview pending\n",
     )
     .unwrap();
-    let state_a = root.join(".unelos/runs").join(a_id).join("state.json");
+    let state_a = unelos_core::runs_dir()
+        .unwrap()
+        .join(a_id)
+        .join("state.json");
     let before = std::fs::read(&state_a).unwrap();
     let fresh = execution_new(&root).unwrap();
     assert!(fresh.run_id.is_none());
@@ -128,12 +135,17 @@ fn fresh_entry_does_not_read_corrupt_run_storage_or_write_runtime() {
         return;
     }
     let (_temp, root) = fixture();
-    let run = root.join(".unelos/runs/broken");
+    let run = unelos_core::runs_dir().unwrap().join("broken");
     std::fs::create_dir_all(&run).unwrap();
     std::fs::write(run.join("state.json"), "{").unwrap();
     let new = execution_new(&root).unwrap();
     assert_eq!(new.workflows, vec!["simple-plan-execute-review"]);
-    assert!(!root.join(".unelos/runtime.lock").exists());
+    assert!(!unelos_core::runs_dir()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("runtime.lock")
+        .exists());
 }
 
 mod support;
@@ -171,7 +183,8 @@ fn empty_output_is_distinct_from_missing_and_missing_input_blocks_dispatch() {
     let plan = finish_main(&root, &state);
     std::fs::remove_file(path).unwrap();
     let before = std::fs::read(
-        root.join(".unelos/runs")
+        unelos_core::runs_dir()
+            .unwrap()
             .join(&plan.run_id)
             .join("state.json"),
     )
@@ -188,7 +201,8 @@ fn empty_output_is_distinct_from_missing_and_missing_input_blocks_dispatch() {
         .any(|issue| issue.contains(path.as_str())));
     assert_eq!(
         std::fs::read(
-            root.join(".unelos/runs")
+            unelos_core::runs_dir()
+                .unwrap()
                 .join(&plan.run_id)
                 .join("state.json")
         )
@@ -209,8 +223,8 @@ fn resume_rejects_oversize_or_invalid_utf8_without_mutation() {
             panic!()
         };
         std::fs::write(&record.outputs[0].path, &bytes).unwrap();
-        let path = root
-            .join(".unelos/runs")
+        let path = unelos_core::runs_dir()
+            .unwrap()
             .join(&state.run_id)
             .join("state.json");
         let before = std::fs::read(&path).unwrap();
@@ -242,8 +256,8 @@ fn resume_gate_preserves_activation_and_never_approves() {
     let state = start_workflow(&root, "simple-plan-execute-review", None).unwrap();
     let state = finish_main(&root, &state);
     let gate = finish_main(&root, &state);
-    let path = root
-        .join(".unelos/runs")
+    let path = unelos_core::runs_dir()
+        .unwrap()
         .join(&gate.run_id)
         .join("state.json");
     let before = std::fs::read(&path).unwrap();
@@ -263,8 +277,8 @@ fn delegated_resume_keeps_prompt_without_brief_or_ledger() {
     let state = start_workflow(&root, "simple-plan-execute-review", None).unwrap();
     let state = finish_main(&root, &state);
     let state = finish_main(&root, &state);
-    let ledger = root
-        .join(".unelos/runs")
+    let ledger = unelos_core::runs_dir()
+        .unwrap()
         .join(&state.run_id)
         .join("ledger.md");
     std::fs::write(&ledger, "## Brief\nMake the requested change\n").unwrap();

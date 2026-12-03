@@ -1,0 +1,7 @@
+description: "Find why the code in scope is the way it is, from commits, PRs and docs."
+skills:
+- ps-why
+instructions: |
+  Read brief.md. Search the decision record (git log/blame, PR or issue text if available, design docs) for why the code in scope is shaped this way. Quote what authors said with the commit or link. Separate stated rationale from your inference, and list unknowns. If history is unavailable, say so.
+
+  On re-entry, update your outputs in place using the feedback you received.

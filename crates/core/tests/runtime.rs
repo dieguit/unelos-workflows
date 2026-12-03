@@ -4,6 +4,7 @@ use std::fs;
 use unelos_core::{load_project, next, start, status};
 
 fn project_copy() -> (TempDir, camino::Utf8PathBuf) {
+    support::isolate_config();
     let temp = TempDir::new().unwrap();
     let root = Utf8Path::from_path(temp.path()).unwrap().to_owned();
     temp.copy_from(
@@ -79,8 +80,9 @@ fn starts_and_recovers_a_live_task_packet() {
     assert_eq!(a["request"], "Change the button color.");
     let output = Utf8Path::new(a["outputs"][0]["path"].as_str().unwrap());
     assert!(output.ends_with("plan/plan.md"));
-    assert!(!root
-        .join(".unelos/runs/change-button-color/plan/plan.md")
+    assert!(!unelos_core::runs_dir()
+        .unwrap()
+        .join("change-button-color/plan/plan.md")
         .exists());
     assert!(start(&project, "another-run", "Another request").is_ok());
 }
@@ -101,7 +103,9 @@ fn live_task_and_skill_edits_change_packet_without_changing_saved_state() {
     .unwrap();
     let project = load_project(&root, "implement-feature").unwrap();
     let state = start(&project, "live-edit", "request").unwrap();
-    let state_path = root.join(".unelos/runs/live-edit/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("live-edit/state.json");
     let bytes = fs::read(&state_path).unwrap();
     let definitions = replace_fixture_text(
         &read_fixture_text(root.join(".unelos/tasks/implement-plan/task.yaml")),
@@ -148,7 +152,9 @@ fn incompatible_live_edits_error_without_rewriting_state_or_paths() {
     fs::write(&workflow, yaml).unwrap();
     let project = load_project(&root, "implement-feature").unwrap();
     start(&project, "incompatible", "request").unwrap();
-    let state_path = root.join(".unelos/runs/incompatible/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("incompatible/state.json");
     let saved = fs::read(&state_path).unwrap();
     fs::remove_file(root.join(".unelos/skills/verification/SKILL.md")).unwrap();
     assert!(next(&root, "incompatible").is_err());
@@ -175,7 +181,7 @@ fn removed_or_changed_current_task_definition_errors_without_mutating_state() {
         let (_temp, root) = project_copy();
         let project = load_project(&root, "implement-feature").unwrap();
         start(&project, "changed-live", "request").unwrap();
-        let path = root.join(".unelos/runs/changed-live/state.json");
+        let path = unelos_core::runs_dir().unwrap().join("changed-live/state.json");
         let saved = fs::read(&path).unwrap();
         fs::write(root.join(".unelos/workflows/implement-feature.yaml"), edit).unwrap();
         assert!(next(&root, "changed-live").is_err());
@@ -260,8 +266,9 @@ fn parallel_workers_get_stable_distinct_report_paths() {
         Utf8Path::new(packet["workers"][1]["outputs"][0]["path"].as_str().unwrap())
             .ends_with("planner-worker-2/result.md")
     );
-    assert!(root
-        .join(".unelos/runs/parallel-run/parallel/planner-worker-1")
+    assert!(unelos_core::runs_dir()
+        .unwrap()
+        .join("parallel-run/parallel/planner-worker-1")
         .is_dir());
     assert_eq!(
         serde_json::to_value(next(&root, "parallel-run").unwrap()).unwrap(),
@@ -290,7 +297,9 @@ fn added_parallel_worker_does_not_reallocate_saved_work() {
     fs::write(&workflow, parallel).unwrap();
     let project = load_project(&root, "implement-feature").unwrap();
     start(&project, "worker-edit", "request").unwrap();
-    let path = root.join(".unelos/runs/worker-edit/state.json");
+    let path = unelos_core::runs_dir()
+        .unwrap()
+        .join("worker-edit/state.json");
     let saved = fs::read(&path).unwrap();
     fs::write(
         &workflow,
@@ -320,7 +329,7 @@ fn rejects_saved_external_output_before_returning_a_packet() {
     let (_temp, root) = project_copy();
     let project = load_project(&root, "implement-feature").unwrap();
     start(&project, "tampered", "request").unwrap();
-    let state_path = root.join(".unelos/runs/tampered/state.json");
+    let state_path = unelos_core::runs_dir().unwrap().join("tampered/state.json");
     let mut state: serde_json::Value =
         serde_json::from_slice(&fs::read(&state_path).unwrap()).unwrap();
     state["current"]["outputs"][0]["path"] = root.join("outside.md").to_string().into();
@@ -340,10 +349,14 @@ fn rejects_literal_backslash_symlinked_output_without_mutating_state() {
     let (_temp, root) = project_copy();
     let project = load_project(&root, "implement-feature").unwrap();
     start(&project, "backslash", "request").unwrap();
-    let state_path = root.join(".unelos/runs/backslash/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("backslash/state.json");
     let outside = root.join("outside.md");
     fs::write(&outside, "outside").unwrap();
-    let escaped = root.join(".unelos/runs/backslash/plan/outside\\redirect.md");
+    let escaped = unelos_core::runs_dir()
+        .unwrap()
+        .join("backslash/plan/outside\\redirect.md");
     symlink(&outside, &escaped).unwrap();
     let mut state: serde_json::Value =
         serde_json::from_slice(&fs::read(&state_path).unwrap()).unwrap();
@@ -356,8 +369,9 @@ fn rejects_literal_backslash_symlinked_output_without_mutating_state() {
     assert_eq!(fs::read(&state_path).unwrap(), tampered);
     assert_eq!(fs::read(outside).unwrap(), b"outside");
 
-    state["current"]["outputs"][0]["path"] = root
-        .join(".unelos/runs/backslash/plan/../outside.md")
+    state["current"]["outputs"][0]["path"] = unelos_core::runs_dir()
+        .unwrap()
+        .join("backslash/plan/../outside.md")
         .to_string()
         .into();
     fs::write(&state_path, serde_json::to_vec(&state).unwrap()).unwrap();
@@ -377,7 +391,9 @@ fn rejects_saved_external_worker_report_before_returning_a_packet() {
     .unwrap();
     let project = load_project(&root, "implement-feature").unwrap();
     start(&project, "tampered-worker", "request").unwrap();
-    let state_path = root.join(".unelos/runs/tampered-worker/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("tampered-worker/state.json");
     let mut state: serde_json::Value =
         serde_json::from_slice(&fs::read(&state_path).unwrap()).unwrap();
     state["current"]["workerReports"][0]["report"]["path"] =
@@ -394,11 +410,14 @@ fn validates_saved_feedback_and_history_paths_but_allows_producer_inputs() {
     let (_temp, root) = project_copy();
     let project = load_project(&root, "implement-feature").unwrap();
     start(&project, "saved-history", "request").unwrap();
-    let state_path = root.join(".unelos/runs/saved-history/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("saved-history/state.json");
     let original: serde_json::Value =
         serde_json::from_slice(&fs::read(&state_path).unwrap()).unwrap();
-    let producer_path = root
-        .join(".unelos/runs/saved-history/producer/result.md")
+    let producer_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("saved-history/producer/result.md")
         .to_string();
     let external_path = root.join("outside.md").to_string();
 
@@ -406,7 +425,7 @@ fn validates_saved_feedback_and_history_paths_but_allows_producer_inputs() {
     valid["current"]["inputs"] = serde_json::json!([{"name":"result.md","path":producer_path}]);
     valid["current"]["feedback"] = serde_json::json!({
         "sourceNodeId":"producer", "sourceExecutionId":"task-1", "outcome":"approved",
-        "reason":null, "artifacts":[{"name":"result.md","path":root.join(".unelos/runs/saved-history/producer/result.md").to_string()}]
+        "reason":null, "artifacts":[{"name":"result.md","path":unelos_core::runs_dir().unwrap().join("saved-history/producer/result.md").to_string()}]
     });
     fs::write(&state_path, serde_json::to_vec(&valid).unwrap()).unwrap();
     assert!(status(&root, "saved-history").is_ok());
@@ -442,7 +461,7 @@ fn rejects_symlinked_pointer_state_artifact_and_ledger_paths() {
         let project = load_project(&root, "implement-feature").unwrap();
         start(&project, "linked", "request").unwrap();
         let runtime = root.join(".unelos");
-        let run = runtime.join("runs/linked");
+        let run = unelos_core::runs_dir().unwrap().join("linked");
         match linked {
             "pointer" => {
                 fs::rename(runtime.join("active-run"), root.join("pointer-target")).unwrap();
@@ -529,16 +548,20 @@ fn rejects_existing_run_path_and_unsafe_runtime_components_without_publication()
             "unsafe Agent"
         }));
         assert!(!root.join(".unelos/active-run").exists());
-        assert!(!root.join(format!(".unelos/runs/{expected}")).exists());
+        assert!(!unelos_core::runs_dir().unwrap().join(expected).exists());
     }
 
     let (_temp, root) = project_copy();
     let project = load_project(&root, "implement-feature").unwrap();
-    fs::create_dir_all(root.join(".unelos/runs/existing")).unwrap();
-    fs::write(root.join(".unelos/runs/existing/keep"), "untouched").unwrap();
+    fs::create_dir_all(unelos_core::runs_dir().unwrap().join("existing")).unwrap();
+    fs::write(
+        unelos_core::runs_dir().unwrap().join("existing/keep"),
+        "untouched",
+    )
+    .unwrap();
     assert!(start(&project, "existing", "request").is_err());
     assert_eq!(
-        fs::read(root.join(".unelos/runs/existing/keep")).unwrap(),
+        fs::read(unelos_core::runs_dir().unwrap().join("existing/keep")).unwrap(),
         b"untouched"
     );
     assert!(!root.join(".unelos/active-run").exists());
@@ -554,10 +577,12 @@ fn start_rejects_existing_symlinked_run_path_without_touching_target() {
     let target = root.join("keep");
     fs::create_dir(&target).unwrap();
     fs::write(target.join("marker"), "untouched").unwrap();
-    fs::create_dir_all(root.join(".unelos/runs")).unwrap();
-    symlink(&target, root.join(".unelos/runs/linked-run")).unwrap();
+    fs::create_dir_all(unelos_core::runs_dir().unwrap()).unwrap();
+    symlink(&target, unelos_core::runs_dir().unwrap().join("linked-run")).unwrap();
 
     assert!(start(&project, "linked-run", "request").is_err());
     assert_eq!(fs::read(target.join("marker")).unwrap(), b"untouched");
     assert!(!root.join(".unelos/active-run").exists());
 }
+
+mod support;

@@ -1,0 +1,38 @@
+name: ps-triage-report
+description: "Use when you paste an issue report and want it triaged: classify it, trace the likely cause, check for duplicates, then on your approval continue with ps-bug-fix or ps-perf-fix."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: triage
+  triage:
+    task: ps-triage
+    agent: ps-investigator
+    execution: subagent
+    inputs: [brief.md]
+    outputs: [triage.md]
+    next: {bug: bug-gate, performance: perf-gate, other: done}
+  bug-gate:
+    type: human-gate
+    description: Triaged as a bug (see triage.md). Approve to fix it with ps-bug-fix; reject to stop.
+    inputs: [triage.md]
+    next: {approved: fix, rejected: done}
+  perf-gate:
+    type: human-gate
+    description: Triaged as a performance problem (see triage.md). Approve to fix it with ps-perf-fix; reject to stop.
+    inputs: [triage.md]
+    next: {approved: speed-up, rejected: done}
+  fix:
+    type: workflow
+    workflow: ps-bug-fix
+    context: [triage.md]
+    next: {done: done}
+  speed-up:
+    type: workflow
+    workflow: ps-perf-fix
+    context: [triage.md]
+    next: {done: done}
+  done: {type: end}

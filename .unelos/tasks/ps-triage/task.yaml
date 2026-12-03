@@ -1,0 +1,15 @@
+description: "Classify a pasted issue report, trace its likely cause, and check for duplicates."
+skills:
+- ps-principle-minimize-reader-load
+- ps-unslop
+outcomes: [bug, performance, other]
+instructions: |
+  Read brief.md; the report is in its source material. Capture the reporter's wording, version, environment and platform, expected and observed behavior, frequency, error text, and any linked issue, commit or PR. Read every attachment or path the report points to; if one cannot be read, say so instead of guessing.
+
+  Do a bounded trace from the reported action to the observed result. Check recent history if it looks like a regression, and whether a merged commit or open PR already addresses it. If `gh` is available, search open and closed issues for duplicates (`gh issue list --state all --search ...`); otherwise say duplicates were not checked. Separate confirmed facts from hypotheses.
+
+  Write triage.md: the verdict in one line, the class, the likely owning code (file:line) with confidence, duplicates or existing fixes with links, and what is still unknown. Do not reproduce, fix, or write to any tracker.
+
+  Choose `bug` when something violates intended behavior and no existing fix or confident duplicate covers it. Choose `performance` when the problem is measurable slowness or resource use. Choose `other` for feature requests, questions, feedback, duplicates, already-fixed reports, or reports for another project.
+
+  On re-entry, update your outputs in place using the feedback you received.

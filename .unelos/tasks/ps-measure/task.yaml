@@ -1,0 +1,14 @@
+description: "Measure the attempt with the frozen method, decide keep or revert, and log it."
+skills:
+- ps-benchmark-checklist
+- ps-show-me-your-work
+- ps-principle-explain-the-number
+outcomes: [target-met, keep-going, exhausted]
+instructions: |
+  Read every input. Rerun the exact measurement from baseline.md (same command, same run count) on the current code. Compare against the best kept result so far.
+
+  Append a row to decision.tsv (columns: attempt, hypothesis, before, after, delta, checks, verdict, note) and write measurement.md with the numbers and spread. Verdict `kept` only when the metric moved past noise and checks passed; otherwise `reverted` (the next attempt reverts it).
+
+  Choose `target-met` when the target is reached. Choose `exhausted` when the attempt count in change.md reached the cap in baseline.md, or several attempts in a row were reverted and remaining ideas are marginal. Otherwise choose `keep-going`. Do not edit code.
+
+  On re-entry, update your outputs in place using the feedback you received.

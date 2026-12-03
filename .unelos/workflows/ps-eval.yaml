@@ -1,0 +1,49 @@
+name: ps-eval
+description: "Use when you want to test a skill, prompt or agent instruction: blinded organic runs on three models in sanitized sandboxes, a blind judge, and your read of every output. Not for comparing designs (ps-bake-off)."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: frame
+  frame:
+    task: ps-frame-eval
+    agent: ps-lead
+    execution: main
+    inputs: [brief.md]
+    outputs: [candidate-brief.md, rubric.md, sandboxes.md]
+    next: frame-gate
+  frame-gate:
+    type: human-gate
+    description: Check that the candidate prompt and sandboxes do not reveal the evaluation. Approve to run; reject with changes.
+    inputs: [candidate-brief.md, rubric.md, sandboxes.md]
+    next: {approved: candidates, rejected: frame}
+  candidates:
+    type: parallel
+    inputs: [candidate-brief.md, sandboxes.md]
+    tasks:
+    - task: ps-run-candidate
+      agent: ps-panel-a
+    - task: ps-run-candidate
+      agent: ps-panel-b
+    - task: ps-run-candidate
+      agent: ps-panel-c
+    outputs: [candidates.md]
+    next: judge
+  judge:
+    task: ps-judge-candidates
+    agent: ps-judge
+    execution: subagent
+    inputs: [rubric.md, candidates.md]
+    outputs: [verdict.md]
+    next: synthesize
+  synthesize:
+    task: ps-synthesize-eval
+    agent: ps-lead
+    execution: main
+    inputs: [rubric.md, candidates.md, verdict.md]
+    outputs: [eval-report.md]
+    next: done
+  done: {type: end}

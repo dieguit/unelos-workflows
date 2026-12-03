@@ -1,0 +1,7 @@
+description: "Trace how the code in scope works: concepts, flow, locations, gotchas."
+skills:
+- ps-how
+instructions: |
+  Read brief.md. Trace the code the question is about. Write your report with: Overview, Key concepts, How it works (the flow), Where things live (file:line), Gotchas. Cite every claim.
+
+  On re-entry, update your outputs in place using the feedback you received.

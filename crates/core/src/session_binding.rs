@@ -271,6 +271,7 @@ mod tests {
     use std::sync::{Arc, Barrier};
 
     fn fixture() -> (tempfile::TempDir, SessionService, SessionContext) {
+        crate::runtime::isolate_test_config();
         let temp = tempfile::tempdir().unwrap();
         // Bindings canonicalize the project (macOS temp dirs live behind /var -> /private/var).
         let root = canonical(Utf8Path::from_path(temp.path()).unwrap()).unwrap();
@@ -339,7 +340,7 @@ mod tests {
             true
         );
         assert!(service.binding(&context).unwrap().is_none());
-        assert!(!crate::list_runs(&context.project).unwrap().is_empty());
+        assert!(!crate::list_runs().unwrap().is_empty());
     }
 
     #[test]
@@ -456,7 +457,7 @@ mod tests {
             results.into_iter().find_map(Result::err).unwrap().code(),
             "invalid_entry"
         );
-        assert_eq!(crate::list_runs(&context.project).unwrap().len(), 1);
+        assert_eq!(crate::list_runs().unwrap().len(), 1);
     }
 
     #[test]

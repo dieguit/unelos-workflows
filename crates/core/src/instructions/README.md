@@ -39,7 +39,7 @@ Raw work packets and inspection carry no coordinator instructions.
 There is no separate shared input-reading instruction today: Task instructions
 describe how to use inputs; core validates bindings and supplies their paths.
 Core resolves inputs to recorded producer artifacts and allocates outputs under
-`.unelos/runs/<run>/<node>/<declared-name>` (parallel worker reports have separate
+`~/.config/unelos/runs/<run>/<node>/<declared-name>` (parallel worker reports have separate
 worker directories). Names and exact paths travel in `inputs` / `outputs`, not
 as placeholders inside these Markdown files. Other runtime data includes run/Task
 identity, feedback, the agreed Brief and continuation context.

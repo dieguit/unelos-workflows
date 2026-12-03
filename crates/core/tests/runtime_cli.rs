@@ -7,6 +7,7 @@ use unelos_core::{
 };
 
 fn project_copy() -> (TempDir, Utf8PathBuf) {
+    support::isolate_config();
     let temp = TempDir::new().unwrap();
     temp.copy_from(
         Utf8Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/project"),
@@ -17,15 +18,27 @@ fn project_copy() -> (TempDir, Utf8PathBuf) {
     (temp, root)
 }
 
-fn progression_bytes(root: &Utf8Path, name: &str) -> (Vec<u8>, Vec<u8>) {
+fn progression_bytes(name: &str) -> (Vec<u8>, Vec<u8>) {
     (
-        fs::read(root.join(".unelos/runs").join(name).join("state.json")).unwrap(),
-        fs::read(root.join(".unelos/runs").join(name).join("state.json")).unwrap(),
+        fs::read(
+            unelos_core::runs_dir()
+                .unwrap()
+                .join(name)
+                .join("state.json"),
+        )
+        .unwrap(),
+        fs::read(
+            unelos_core::runs_dir()
+                .unwrap()
+                .join(name)
+                .join("state.json"),
+        )
+        .unwrap(),
     )
 }
 
-fn assert_progression_unchanged(root: &Utf8Path, name: &str, before: &(Vec<u8>, Vec<u8>)) {
-    assert_eq!(progression_bytes(root, name), *before);
+fn assert_progression_unchanged(name: &str, before: &(Vec<u8>, Vec<u8>)) {
+    assert_eq!(progression_bytes(name), *before);
 }
 
 #[test]
@@ -38,7 +51,7 @@ fn discovery_does_not_allocate_a_run() {
     assert!(workflows.contains(&"implement-feature".to_owned()));
     assert!(workflows.windows(2).all(|pair| pair[0] < pair[1]));
     assert!(!root.join(".unelos/active-run").exists());
-    assert!(!root.join(".unelos/runs").exists());
+    assert!(!unelos_core::runs_dir().unwrap().exists());
 }
 
 #[test]
@@ -71,7 +84,7 @@ fn legacy_state_without_naming_metadata_is_already_named() {
     let (_temp, root) = project_copy();
     let project = load_project(&root, "implement-feature").unwrap();
     start(&project, "legacy", "Keep request").unwrap();
-    let path = root.join(".unelos/runs/legacy/state.json");
+    let path = unelos_core::runs_dir().unwrap().join("legacy/state.json");
     let mut value: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     value.as_object_mut().unwrap().remove("namingPending");
     fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
@@ -136,8 +149,8 @@ fn starts_after_finish_allocate_distinct_ids() {
 fn collisions_and_second_unfinished_start_preserve_the_first_run() {
     let (_temp, root) = project_copy();
     let state = start_workflow(&root, "implement-feature", Some("first")).unwrap();
-    let state_path = root
-        .join(".unelos/runs")
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
         .join(&state.run_id)
         .join("state.json");
     let saved = fs::read(&state_path).unwrap();
@@ -146,9 +159,14 @@ fn collisions_and_second_unfinished_start_preserve_the_first_run() {
     assert_eq!(status(&root, &state.run_id).unwrap(), state);
 
     let (_temp, root) = project_copy();
-    fs::create_dir_all(root.join(".unelos/runs/taken")).unwrap();
+    fs::create_dir_all(unelos_core::runs_dir().unwrap().join("taken")).unwrap();
     assert!(start_workflow(&root, "implement-feature", Some("taken")).is_err());
-    assert!(!root.join(".unelos/run-sequence").exists());
+    assert!(!unelos_core::runs_dir()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("run-sequence")
+        .exists());
     assert!(!root.join(".unelos/active-run").exists());
 }
 
@@ -162,37 +180,47 @@ fn allocation_skips_legacy_generated_id_and_corrupt_counter_does_not_publish() {
     .unwrap();
     let legacy = load_project(&root, "finished").unwrap();
     start(&legacy, "legacy", "legacy").unwrap();
-    let state_path = root.join(".unelos/runs/legacy/state.json");
+    let state_path = unelos_core::runs_dir().unwrap().join("legacy/state.json");
     let mut saved: serde_json::Value =
         serde_json::from_slice(&fs::read(&state_path).unwrap()).unwrap();
     saved["runId"] = "r-000001".into();
     fs::write(&state_path, serde_json::to_vec(&saved).unwrap()).unwrap();
     fs::rename(
-        root.join(".unelos/runs/legacy"),
-        root.join(".unelos/runs/r-000001"),
+        unelos_core::runs_dir().unwrap().join("legacy"),
+        unelos_core::runs_dir().unwrap().join("r-000001"),
     )
     .unwrap();
     let generated = start_workflow(&root, "finished", None).unwrap();
     assert_ne!(generated.run_id, "r-000001");
 
     let before = fs::read(
-        root.join(".unelos/runs")
+        unelos_core::runs_dir()
+            .unwrap()
             .join(&generated.run_id)
             .join("state.json"),
     )
     .unwrap();
-    fs::write(root.join(".unelos/run-sequence"), "not-a-number").unwrap();
+    fs::write(
+        unelos_core::runs_dir()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("run-sequence"),
+        "not-a-number",
+    )
+    .unwrap();
     assert!(start_workflow(&root, "finished", Some("third")).is_err());
     assert_eq!(
         fs::read(
-            root.join(".unelos/runs")
+            unelos_core::runs_dir()
+                .unwrap()
                 .join(&generated.run_id)
                 .join("state.json")
         )
         .unwrap(),
         before
     );
-    assert!(!root.join(".unelos/runs/third").exists());
+    assert!(!unelos_core::runs_dir().unwrap().join("third").exists());
 }
 
 #[test]
@@ -202,9 +230,9 @@ fn node_completion_confirms_outputs_and_waits_for_gate() {
     let CurrentWork::Task(record) = &started.current else {
         panic!("task");
     };
-    let before = progression_bytes(&root, &started.run_id);
+    let before = progression_bytes(&started.run_id);
     assert!(complete_node(&root, &started.run_id, "plan", None).is_err());
-    assert_progression_unchanged(&root, &started.run_id, &before);
+    assert_progression_unchanged(&started.run_id, &before);
     fs::write(&record.outputs[0].path, "plan").unwrap();
     let gate = complete_node(&root, &started.run_id, "plan", None).unwrap();
     assert!(matches!(gate.current, CurrentWork::HumanGate(_)));
@@ -219,15 +247,15 @@ fn rejected_completion_does_not_persist_output_confirmation() {
         panic!("task");
     };
     fs::write(&record.outputs[0].path, "plan").unwrap();
-    let before = progression_bytes(&root, &started.run_id);
+    let before = progression_bytes(&started.run_id);
     assert!(complete_node(&root, &started.run_id, "plan", Some("approved")).is_err());
-    assert_progression_unchanged(&root, &started.run_id, &before);
+    assert_progression_unchanged(&started.run_id, &before);
     assert!(matches!(
         complete_node(&root, &started.run_id, "implement", None),
         Err(unelos_core::RuntimeError::WrongNode { expected, current })
             if expected == "implement" && current == "plan"
     ));
-    assert_progression_unchanged(&root, &started.run_id, &before);
+    assert_progression_unchanged(&started.run_id, &before);
     assert_eq!(status(&root, &started.run_id).unwrap(), started);
 }
 
@@ -244,9 +272,9 @@ fn node_completion_accepts_parallel_work() {
         panic!("parallel")
     };
     fs::write(&record.outputs[0].path, "summary").unwrap();
-    let before = progression_bytes(&root, &started.run_id);
+    let before = progression_bytes(&started.run_id);
     assert!(complete_node(&root, &started.run_id, "parallel", None).is_err());
-    assert_progression_unchanged(&root, &started.run_id, &before);
+    assert_progression_unchanged(&started.run_id, &before);
     fs::write(&record.worker_reports[0].report.path, "worker result").unwrap();
     let finished = complete_node(&root, &started.run_id, "parallel", None).unwrap();
     assert!(finished.is_finished());
@@ -262,35 +290,35 @@ fn node_operations_follow_feedback_loop_and_reject_invalid_mutations_atomically(
         panic!("plan task")
     };
     let plan_path = plan.outputs[0].path.clone();
-    let before = progression_bytes(&root, "r-000001");
+    let before = progression_bytes("r-000001");
     assert!(complete_node(&root, &state.run_id, "implement", None).is_err());
-    assert_progression_unchanged(&root, "r-000001", &before);
+    assert_progression_unchanged("r-000001", &before);
     assert!(complete_node(&root, &state.run_id, "plan", None).is_err());
-    assert_progression_unchanged(&root, "r-000001", &before);
+    assert_progression_unchanged("r-000001", &before);
     fs::create_dir_all(&plan_path).unwrap();
     assert!(complete_node(&root, &state.run_id, "plan", None).is_err());
-    assert_progression_unchanged(&root, "r-000001", &before);
+    assert_progression_unchanged("r-000001", &before);
     fs::remove_dir(&plan_path).unwrap();
 
     fs::write(&plan_path, "plan").unwrap();
     state = complete_node(&root, &state.run_id, "plan", None).unwrap();
-    let gate_before = progression_bytes(&root, "r-000001");
+    let gate_before = progression_bytes("r-000001");
     assert!(matches!(state.current, CurrentWork::HumanGate(_)));
     assert!(complete_node(&root, &state.run_id, "approve-plan", None).is_err());
     assert_eq!(status(&root, &state.run_id).unwrap(), state);
-    assert_progression_unchanged(&root, "r-000001", &gate_before);
+    assert_progression_unchanged("r-000001", &gate_before);
     fs::remove_file(&plan_path).unwrap();
     assert!(approve_node(&root, &state.run_id, "approve-plan").is_err());
     assert_eq!(status(&root, &state.run_id).unwrap(), state);
-    assert_progression_unchanged(&root, "r-000001", &gate_before);
+    assert_progression_unchanged("r-000001", &gate_before);
     fs::write(&plan_path, "plan").unwrap();
     for reason in ["  ", "\u{2003}"] {
         assert!(reject_node(&root, &state.run_id, "approve-plan", reason).is_err());
         assert_eq!(status(&root, &state.run_id).unwrap(), state);
-        assert_progression_unchanged(&root, "r-000001", &gate_before);
+        assert_progression_unchanged("r-000001", &gate_before);
     }
     assert!(approve_node(&root, &state.run_id, "plan").is_err());
-    assert_progression_unchanged(&root, "r-000001", &gate_before);
+    assert_progression_unchanged("r-000001", &gate_before);
     state = reject_node(&root, &state.run_id, "approve-plan", "  revise plan  ").unwrap();
     assert_eq!(
         state.history.last().unwrap().reason.as_deref(),
@@ -317,15 +345,15 @@ fn node_operations_follow_feedback_loop_and_reject_invalid_mutations_atomically(
         panic!("review")
     };
     let review_path = review.outputs[0].path.clone();
-    let missing_output_before = progression_bytes(&root, "r-000001");
+    let missing_output_before = progression_bytes("r-000001");
     assert!(complete_node(&root, &state.run_id, "review", None).is_err());
-    assert_progression_unchanged(&root, "r-000001", &missing_output_before);
+    assert_progression_unchanged("r-000001", &missing_output_before);
     fs::write(&review_path, "review").unwrap();
-    let invalid_outcome_before = progression_bytes(&root, "r-000001");
+    let invalid_outcome_before = progression_bytes("r-000001");
     assert!(complete_node(&root, &state.run_id, "review", None).is_err());
-    assert_progression_unchanged(&root, "r-000001", &invalid_outcome_before);
+    assert_progression_unchanged("r-000001", &invalid_outcome_before);
     assert!(complete_node(&root, &state.run_id, "review", Some("unknown")).is_err());
-    assert_progression_unchanged(&root, "r-000001", &invalid_outcome_before);
+    assert_progression_unchanged("r-000001", &invalid_outcome_before);
     assert_eq!(status(&root, &state.run_id).unwrap(), state);
     state = complete_node(&root, &state.run_id, "review", Some("changes_requested")).unwrap();
     let CurrentWork::Task(implement) = &state.current else {
@@ -343,7 +371,7 @@ fn node_operations_follow_feedback_loop_and_reject_invalid_mutations_atomically(
     assert!(state.is_finished());
     assert_eq!(state.history.len(), 8);
     assert_eq!(fs::read_to_string(review_path).unwrap(), "review");
-    let saved = progression_bytes(&root, "r-000001");
+    let saved = progression_bytes("r-000001");
     assert!(complete_node(&root, &state.run_id, "review", Some("approved")).is_err());
-    assert_progression_unchanged(&root, "r-000001", &saved);
+    assert_progression_unchanged("r-000001", &saved);
 }

@@ -1,0 +1,10 @@
+description: "Fix the code failures from CI on the PR branch and push."
+skills:
+- ps-principle-fix-root-causes
+outcomes: [done, blocked]
+instructions: |
+  Read pr.md and ci.md. Reproduce each code failure locally with the project's documented commands, fix the root cause on the PR branch, rerun the failing check locally, commit only the files you changed, and push. Never force-push or rebase.
+
+  Append to ci-fix.md: failure, root cause, fix, local check output, new head SHA, and an `Attempts:` count. Choose `done`, or `blocked` when the fix needs a human decision or this is the fifth failed round (prompt-level cap).
+
+  On re-entry, update your outputs in place using the feedback you received.

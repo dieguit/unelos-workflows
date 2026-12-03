@@ -1,0 +1,63 @@
+name: ps-visual-parity
+description: "Use when a UI must look pixel-identical after a migration: freeze a screenshot baseline, migrate one component at a time, zero image diff or it fails. Needs a screenshot tool."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: baseline
+  baseline:
+    task: ps-visual-baseline
+    agent: ps-builder
+    execution: subagent
+    inputs: [brief.md]
+    outputs: [baseline.md]
+    next: {ready: migrate, blocked: baseline-gate}
+  baseline-gate:
+    type: human-gate
+    description: No baseline could be built (see baseline.md). Approve to stop; reject with the tool or access to use.
+    inputs: [baseline.md]
+    next: {approved: done, rejected: baseline}
+  migrate:
+    task: ps-migrate-component
+    agent: ps-builder
+    execution: subagent
+    inputs: [brief.md, baseline.md]
+    outputs: [change.md]
+    next: {done: diff, blocked: migrate-gate}
+  migrate-gate:
+    type: human-gate
+    description: Migration is blocked (see change.md). Approve to roll back this run's changes and stop; reject with guidance.
+    inputs: [change.md]
+    next: {approved: rollback, rejected: migrate}
+  diff:
+    task: ps-image-diff
+    agent: ps-verifier
+    execution: subagent
+    inputs: [baseline.md, change.md]
+    outputs: [diff.md]
+    next: {nonzero: migrate, next: migrate, complete: checks}
+  checks:
+    task: ps-run-checks
+    agent: ps-verifier
+    execution: subagent
+    inputs: [brief.md, change.md]
+    outputs: [checks.md]
+    next: {pass: summarize, fail: migrate}
+  rollback:
+    task: ps-rollback
+    agent: ps-builder
+    execution: subagent
+    inputs: [change.md]
+    outputs: [rollback.md]
+    next: done
+  summarize:
+    task: ps-summarize
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md, baseline.md, change.md, diff.md, checks.md]
+    outputs: [summary.md]
+    next: done
+  done: {type: end}

@@ -3,6 +3,7 @@ use std::fs;
 use unelos_core::*;
 
 fn fixture() -> (assert_fs::TempDir, Utf8PathBuf) {
+    support::isolate_config();
     let temp = assert_fs::TempDir::new().unwrap();
     let root = Utf8PathBuf::from_path_buf(temp.path().to_owned()).unwrap();
     for dir in [
@@ -176,7 +177,7 @@ fn references_inline_parallel_tasks_agents_and_external_instructions_block_remov
 fn finished_runs_do_not_block_workflow_removal() {
     let (_temp, root) = fixture();
     start(&load_project(&root, "flow").unwrap(), "stored", "request").unwrap();
-    let state_path = root.join(".unelos/runs/stored/state.json");
+    let state_path = unelos_core::runs_dir().unwrap().join("stored/state.json");
     let mut state: serde_json::Value =
         serde_json::from_slice(&fs::read(&state_path).unwrap()).unwrap();
     state["current"] = serde_json::json!({"kind": "finished", "nodeId": "done"});
@@ -190,7 +191,7 @@ fn run_and_malformed_authoring_fail_closed_but_unreferenced_bad_definition_can_b
     let project = load_project(&root, "flow").unwrap();
     start(&project, "stored", "request").unwrap();
     // The fixture flow starts at End, so force the stored run back to in-progress work.
-    let state_path = root.join(".unelos/runs/stored/state.json");
+    let state_path = unelos_core::runs_dir().unwrap().join("stored/state.json");
     let mut state: serde_json::Value =
         serde_json::from_slice(&fs::read(&state_path).unwrap()).unwrap();
     state["current"] = serde_json::json!({"kind": "task", "nodeId": "done", "executionId": "task-1", "inputs": [], "outputs": [], "workerReports": [], "feedback": null});
@@ -199,13 +200,17 @@ fn run_and_malformed_authoring_fail_closed_but_unreferenced_bad_definition_can_b
     assert!(remove_workflow(&root, "flow")
         .unwrap_err()
         .contains("in-progress runs"));
-    fs::write(root.join(".unelos/runs/stored/state.json"), "invalid json").unwrap();
+    fs::write(
+        unelos_core::runs_dir().unwrap().join("stored/state.json"),
+        "invalid json",
+    )
+    .unwrap();
     assert!(remove_workflow(&root, "flow")
         .unwrap_err()
         .contains("stored runs"));
     assert!(remove_agent(&root, "agent").is_err());
     assert!(remove_skill(&root, "skill").is_err());
-    fs::remove_dir_all(root.join(".unelos/runs")).unwrap();
+    fs::remove_dir_all(unelos_core::runs_dir().unwrap()).unwrap();
     write(&root, "agents/agent/agent.yaml", "bad: [");
     assert!(remove_skill(&root, "skill").is_err());
     assert!(remove_workflow(&root, "flow").is_err());
@@ -300,3 +305,5 @@ fn symlinks_and_dangling_collisions_never_touch_outside() {
     );
     assert!(root.join(".unelos/skills/skill/SKILL.md").exists());
 }
+
+mod support;

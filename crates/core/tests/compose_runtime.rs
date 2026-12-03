@@ -3,6 +3,7 @@ use camino::{Utf8Path, Utf8PathBuf};
 use unelos_core::*;
 
 fn fixture() -> (TempDir, Utf8PathBuf) {
+    support::isolate_config();
     fn copy(from: &Utf8Path, to: &Utf8Path) {
         std::fs::create_dir_all(to).unwrap();
         for entry in std::fs::read_dir(from).unwrap() {
@@ -81,8 +82,8 @@ fn act(
 }
 
 // Runtime joins run paths per segment, so Windows paths mix `/` and `\`.
-fn runs(root: &Utf8Path) -> Utf8PathBuf {
-    root.join(".unelos/runs")
+fn runs() -> Utf8PathBuf {
+    unelos_core::runs_dir().unwrap()
 }
 
 fn at(base: &Utf8Path, rel: &str) -> Utf8PathBuf {
@@ -91,6 +92,7 @@ fn at(base: &Utf8Path, rel: &str) -> Utf8PathBuf {
 }
 
 fn inline_fixture() -> (TempDir, Utf8PathBuf) {
+    support::isolate_config();
     let (temp, root) = fixture();
     let workflows = root.join(".unelos/workflows");
     std::fs::write(workflows.join("a.yaml"), "name: a\nstart: write\nnodes:\n  write:\n    agent: worker\n    taskDefinition: {instructions: Write, outcomes: [ok, quit]}\n    outputs: [summary.md, notes.md]\n    next: {ok: done, quit: abandoned}\n  done: {type: end}\n  abandoned: {type: end}\n").unwrap();
@@ -107,20 +109,20 @@ fn run_workflow_uses_the_saved_inline_graph_or_the_named_document() {
     let (_temp, root) = inline_fixture();
     let named = start(&load_project(&root, "a").unwrap(), "named", "").unwrap();
     assert_eq!(
-        serde_json::to_value(get_run_workflow(&root, &named.run_id).unwrap()).unwrap(),
+        serde_json::to_value(get_run_workflow(&named.run_id).unwrap()).unwrap(),
         serde_json::to_value(get_workflow(&root, "a").unwrap()).unwrap()
     );
 
     let steps = inline_steps("- workflow: a\n- gate: Continue?\n- workflow: a\n");
     execution_start_inline(&root, &steps, None, "").unwrap();
-    let run_id = list_runs(&root)
+    let run_id = list_runs()
         .unwrap()
         .into_iter()
         .find(|run| run.run_id != named.run_id)
         .unwrap()
         .run_id;
     std::fs::remove_file(root.join(".unelos/workflows/a.yaml")).unwrap();
-    let doc = get_run_workflow(&root, &run_id).unwrap();
+    let doc = get_run_workflow(&run_id).unwrap();
     assert_eq!(doc.settings.start, "a");
     assert_eq!(doc.steps[1].title.as_deref(), Some("Continue?"));
     assert_eq!(
@@ -145,7 +147,7 @@ fn inline_synthesizes_routes_and_binds_latest_outputs_across_a_gate() {
         "- workflow: a\n  stopOn: [abandoned]\n- workflow: a\n- gate: Open the PR?\n- workflow: b\n  inputs: {extra.md: a/notes.md}\n",
     );
     let first = execution_start_inline(&root, &steps, None, "").unwrap();
-    let path = runs(&root).join("r-000001/workflow.yaml");
+    let path = runs().join("r-000001/workflow.yaml");
     let saved = std::fs::read_to_string(path).unwrap();
     let definition = parse_workflow_definition("workflow.yaml", &saved).unwrap();
     assert_eq!(
@@ -240,7 +242,7 @@ fn inline_validates_step_references_before_starting() {
     assert_eq!(packet(&run)["request"], "Summarize X");
     let (_temp, root) = inline_fixture();
     execution_start(&root, "a", None, "").unwrap();
-    let state = runs(&root).join("r-000001/state.json");
+    let state = runs().join("r-000001/state.json");
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&state).unwrap()).unwrap();
     json.as_object_mut().unwrap().remove("inline");
@@ -252,7 +254,7 @@ fn runs_parent_through_child_gate_and_back() {
     let (_temp, root) = fixture();
     let plan = execution_start(&root, "fullstack", Some("composition"), "").unwrap();
     let design = act(&root, &plan, ExecutionOperation::Complete, None);
-    let run = runs(&root).join("r-000001");
+    let run = runs().join("r-000001");
     assert_eq!(packet(&design)["nodeId"], "frontend/design");
     assert_eq!(
         packet(&design)["inputs"][0]["path"],
@@ -292,7 +294,7 @@ fn nested_output_lands_in_scoped_folder() {
     let work = execution_start(&root, "outer", Some("nested"), "").unwrap();
     assert_eq!(
         packet(&work)["outputs"][0]["path"],
-        at(&runs(&root), "r-000001/S/T/m/top.md").as_str()
+        at(&runs(), "r-000001/S/T/m/top.md").as_str()
     );
     let done = act(&root, &work, ExecutionOperation::Complete, None);
     assert_eq!(packet(&done)["nodeId"], "done");
@@ -341,7 +343,10 @@ fn standalone_child_marks_missing_input() {
     assert!(prompt.contains("Build a login form"));
     assert!(prompt.contains("Missing inputs (ask the coordinator for this content)"));
     assert!(prompt.contains("- brief.md"));
-    assert!(!root.join(".unelos/runs/r-000001/design/brief.md").exists());
+    assert!(!unelos_core::runs_dir()
+        .unwrap()
+        .join("r-000001/design/brief.md")
+        .exists());
     let resumed = execution_next(&root, "r-000001").unwrap();
     assert_eq!(
         packet(&resumed)["missingInputs"],
@@ -418,7 +423,7 @@ fn many_to_one_inputs_bind_once_for_every_consumer() {
         assert_eq!(inputs.as_array().unwrap().len(), 2);
         assert_eq!(inputs[0]["name"], "x.md");
         assert_eq!(inputs[1]["name"], "y.md");
-        assert_eq!(inputs[0]["path"], at(&runs(&root), "r-000001/produce/x.md").as_str());
+        assert_eq!(inputs[0]["path"], at(&runs(), "r-000001/produce/x.md").as_str());
         if let Some(workers) = value["workers"].as_array() {
             assert_eq!(workers[0]["inputs"], *inputs);
         }
@@ -477,3 +482,5 @@ nodes:
         .contains("Missing inputs (ask the coordinator for this content)\n- brief.md"));
     execution_next(&root, "r-000001").unwrap();
 }
+
+mod support;

@@ -1,0 +1,13 @@
+description: "Choose the shape of the change: data, types, signatures, module edges, order of work."
+skills:
+- ps-architect
+instructions: |
+  Read every input. Trace the affected code. Write design.md:
+  - Current shape (file:line).
+  - Two candidate shapes when the choice is real, each with data shape, signatures and touched files; the choice and why.
+  - Order of work as small verifiable units, which can run in parallel, and what each unit's check is.
+  - Risks and what would prove the design wrong.
+  - How to prove it: the exact checks and the real-surface behavior that show the change works (for a refactor, the pin from pin.md and any equivalence check).
+  Do not edit project code.
+
+  On re-entry, update your outputs in place using the feedback you received.

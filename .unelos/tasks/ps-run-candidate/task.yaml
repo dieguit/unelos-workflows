@@ -1,0 +1,7 @@
+description: "Do the requested work inside your assigned directory."
+instructions: |
+  Read candidate-brief.md and find your directory in sandboxes.md by your agent name. Work only inside that directory. Do what the request asks, the way you normally would, and run what you build.
+
+  Your report: what you did, how to run it, observed output, and your design notes.
+
+  On re-entry, update your outputs in place using the feedback you received.

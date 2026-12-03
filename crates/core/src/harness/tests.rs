@@ -279,6 +279,12 @@ fn claude_install_uninstall_with_fake_cli() {
     .unwrap();
     assert_eq!(mcp["mcpServers"]["unelos"]["command"], cx.binary.as_str());
     install_harness("claude", &source).unwrap();
+    let settings: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("claude/settings.json")).unwrap()).unwrap();
+    assert_eq!(
+        settings["permissions"]["additionalDirectories"],
+        serde_json::json!([crate::runs_dir().unwrap()])
+    );
     let calls = fs::read_to_string(root.join("claude/calls")).unwrap();
     assert!(calls
         .lines()
@@ -310,6 +316,42 @@ fn claude_install_uninstall_with_fake_cli() {
     assert!(!global_config::read_state().unwrap().contains_key("claude"));
     assert!(record.files.iter().all(|path| !path.exists()));
     assert!(cx.binary.exists());
+}
+
+#[test]
+fn claude_runs_directory_grant_keeps_other_settings() {
+    let _lock = ENV.lock().unwrap();
+    let temp = assert_fs::TempDir::new().unwrap();
+    let root = Utf8Path::from_path(temp.path()).unwrap();
+    let _env = Env::set(&[
+        ("UNELOS_CONFIG_DIR", root.join("unelos").as_str()),
+        ("CLAUDE_CONFIG_DIR", root.join("claude").as_str()),
+    ]);
+    let path = root.join("claude/settings.json");
+    let read = || serde_json::from_slice::<serde_json::Value>(&fs::read(&path).unwrap()).unwrap();
+    let runs = crate::runs_dir().unwrap();
+
+    claude::set_runs_directory(true).unwrap();
+    assert_eq!(
+        read(),
+        serde_json::json!({"permissions": {"additionalDirectories": [runs]}})
+    );
+    fs::write(
+        &path,
+        r#"{"model":"opus","permissions":{"additionalDirectories":["/other"]}}"#,
+    )
+    .unwrap();
+    claude::set_runs_directory(true).unwrap();
+    claude::set_runs_directory(true).unwrap();
+    assert_eq!(
+        read(),
+        serde_json::json!({"model": "opus", "permissions": {"additionalDirectories": ["/other", runs]}})
+    );
+    claude::set_runs_directory(false).unwrap();
+    assert_eq!(
+        read(),
+        serde_json::json!({"model": "opus", "permissions": {"additionalDirectories": ["/other"]}})
+    );
 }
 
 #[test]

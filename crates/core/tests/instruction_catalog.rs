@@ -6,6 +6,7 @@ use unelos_core::*;
 
 #[test]
 fn catalog_sources_are_delivered_with_runtime_paths_kept_separate() {
+    support::isolate_config();
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/instructions");
     let controller = fs::read_to_string(source.join("controller.md")).unwrap();
     let outputs = fs::read_to_string(source.join("task-outputs.md")).unwrap();
@@ -44,8 +45,8 @@ fn catalog_sources_are_delivered_with_runtime_paths_kept_separate() {
                 outputs: record.outputs.clone(),
                 feedback: record.feedback.clone(),
             },
-            ledger_path: root
-                .join(".unelos/runs")
+            ledger_path: unelos_core::runs_dir()
+                .unwrap()
                 .join(&state.run_id)
                 .join("ledger.md"),
         },
@@ -61,7 +62,8 @@ fn catalog_sources_are_delivered_with_runtime_paths_kept_separate() {
     assert_eq!(task.packet.outputs[0].name, "implementation-report.md");
     assert_eq!(
         task.packet.outputs[0].path,
-        root.join(".unelos/runs")
+        unelos_core::runs_dir()
+            .unwrap()
             .join(&state.run_id)
             .join("implement/implementation-report.md")
     );
@@ -97,3 +99,5 @@ fn catalog_sources_are_delivered_with_runtime_paths_kept_separate() {
         assert!(prompt.contains(path.as_str()));
     }
 }
+
+mod support;

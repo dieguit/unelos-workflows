@@ -1,0 +1,15 @@
+description: "List every git worktree with what removing it would lose."
+skills:
+- ps-principle-prove-it-works
+instructions: |
+  Record `df -h` for the disk holding the repo. Read paths from `git worktree list --porcelain`, never by hand. Find the trunk (`origin/HEAD`, or the branch named in the user's request).
+
+  For each worktree except the main one, record: path, branch, size (`du -sh`), last commit date, whether the branch is merged into trunk, tracked uncommitted edits (`wip:N`), untracked files (`scratch:N`, name them), and PR state if `gh` is available.
+
+  Write worktrees.md as a table with a suggested bucket per worktree:
+  - `safe`: clean, merged, nothing uncommitted.
+  - `ask`: unmerged, open PR, or recently touched.
+  - `hold`: any `wip:N`; include the diff summary.
+  End with a note that the buckets are advice: Unelos cannot see which sessions or editors are still using a worktree, so the user must name the ones in use. Do not remove anything.
+
+  On re-entry, update your outputs in place using the feedback you received.

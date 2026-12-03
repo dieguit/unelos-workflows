@@ -226,11 +226,11 @@ impl SessionService {
             }
             "status" => {
                 let state = crate::status(root, run)?;
-                run_summary(root, &state, true)?
+                run_summary(&state, true)?
             }
             "rename" => {
                 let state = crate::rename_run(root, run, required(input, "name")?)?;
-                run_summary(root, &state, false)?
+                run_summary(&state, false)?
             }
             "inspect" => {
                 let project = crate::load_project(root, required(input, "workflow")?)
@@ -275,11 +275,7 @@ impl SessionService {
     }
 }
 
-fn run_summary(
-    root: &camino::Utf8Path,
-    state: &crate::RunState,
-    history: bool,
-) -> Result<Value, SessionError> {
+fn run_summary(state: &crate::RunState, history: bool) -> Result<Value, SessionError> {
     use crate::CurrentWork;
     let (status, kind, node) = match &state.current {
         CurrentWork::Task(record) => ("running", "task", record.node_id.as_str()),
@@ -288,7 +284,7 @@ fn run_summary(
         CurrentWork::Finished { node_id } => ("finished", "finished", node_id.as_str()),
     };
     let mut value = json!({"runId":state.run_id,"name":state.name,"namingPending":state.naming_pending,
-        "workflowName":state.workflow_name,"runDirectory":root.join(".unelos/runs").join(&state.run_id),
+        "workflowName":state.workflow_name,"runDirectory":crate::run_dir(&state.run_id)?,
         "status":status,"current":{"kind":kind,"nodeId":node}});
     if history {
         value["history"] = serde_json::to_value(&state.history).map_err(io_error)?;

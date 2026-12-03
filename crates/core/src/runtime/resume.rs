@@ -18,11 +18,8 @@ pub fn execution_new(root: &Utf8Path) -> Result<ExecutionPackage, ExecutionError
     Ok(package)
 }
 
-fn identity(
-    root: &Utf8Path,
-    state: &RunState,
-) -> Result<Option<ExecutionIdentity>, ExecutionError> {
-    let project = super::load_run_project(root, state)?;
+fn identity(state: &RunState) -> Result<Option<ExecutionIdentity>, ExecutionError> {
+    let project = super::load_run_project(state)?;
     let packet = packet_for_snapshot(&project, state, false)?;
     Ok(ExecutionIdentity::from_packet(&packet))
 }
@@ -41,7 +38,7 @@ pub fn execution_runs(root: &Utf8Path) -> Result<RunCatalog, ExecutionError> {
                 CurrentWork::HumanGate(record) => ("waiting", record.node_id.clone()),
                 CurrentWork::Finished { .. } => unreachable!(),
             };
-            let expected = identity(root, &state)?;
+            let expected = identity(&state)?;
             Ok(RunSummary {
                 run_id: state.run_id,
                 name: state.name,
@@ -91,18 +88,12 @@ pub fn execution_resume(root: &Utf8Path, run_id: &str) -> Result<ExecutionPackag
             "Finished runs cannot be resumed; begin a new run explicitly",
         ));
     }
-    let project = super::load_run_project(store.root(), &state)?;
+    let project = super::load_run_project(&state)?;
     crate::validate_project(&project).map_err(RuntimeError::from)?;
     // Missing required inputs are recovery issues, not a reason to hide the current identity.
     // All live definition/binding validation still runs.
     let packet = packet_for_snapshot(&project, &state, false)?;
-    let ledger = read_file(
-        &store
-            .root()
-            .join(".unelos/runs")
-            .join(&state.run_id)
-            .join("ledger.md"),
-    )?;
+    let ledger = read_file(&super::run_dir(&state.run_id)?.join("ledger.md"))?;
     let record = match &state.current {
         CurrentWork::Task(record)
         | CurrentWork::Parallel(record)

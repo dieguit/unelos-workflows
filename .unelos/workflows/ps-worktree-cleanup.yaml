@@ -1,0 +1,23 @@
+name: ps-worktree-cleanup
+description: "Use when git worktrees are piling up and you want disk space back: audit every worktree, you approve which go, then prune them. Never removes uncommitted work without your explicit approval."
+start: audit
+nodes:
+  audit:
+    task: ps-audit-worktrees
+    agent: ps-investigator
+    execution: subagent
+    outputs: [worktrees.md]
+    next: approve
+  approve:
+    type: human-gate
+    description: "Approve removing the `safe` worktrees. In the approval, name any that are still in use (to keep) and any `ask` or `hold` ones to remove too. Reject to audit again."
+    inputs: [worktrees.md]
+    next: {approved: prune, rejected: audit}
+  prune:
+    task: ps-prune-worktrees
+    agent: ps-builder
+    execution: subagent
+    inputs: [worktrees.md]
+    outputs: [prune.md]
+    next: done
+  done: {type: end}

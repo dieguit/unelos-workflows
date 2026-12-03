@@ -1,0 +1,7 @@
+description: "Remove exactly the accepted comments."
+skills:
+- ps-no-comments
+instructions: |
+  Read comments.md and the gate feedback. Remove only the MUST KILL comments that were accepted. If a comment encodes a real constraint, prefer encoding it in a name, type, or test, and note it. Write change.md listing every file touched and what was removed.
+
+  On re-entry, update your outputs in place using the feedback you received.

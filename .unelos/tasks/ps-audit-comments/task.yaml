@@ -1,0 +1,7 @@
+description: "List comments to remove and comments to keep."
+skills:
+- ps-no-comments
+instructions: |
+  Read brief.md for the scope (default: comments in the diff against trunk). Write comments.md: each removable comment as MUST KILL with file:line and a one-line reason, and each kept comment in scope with the keep-list reason. Do not edit files.
+
+  On re-entry, update your outputs in place using the feedback you received.

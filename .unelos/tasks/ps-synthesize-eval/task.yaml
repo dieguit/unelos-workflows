@@ -1,0 +1,10 @@
+description: "Read every candidate output, compare with the judge, and recommend."
+skills:
+- ps-arena
+- ps-principle-explain-the-number
+instructions: |
+  Read rubric.md, candidates.md, verdict.md, and every candidate report and directory. Read outputs end to end yourself; self-reports are not evidence. Where you disagree with the judge, say why: the rubric may be ambiguous or a model biased.
+
+  Write eval-report.md: variant under test, rubric, per-candidate notes, the judge's verdict, your synthesis, and whether to promote the variant.
+
+  On re-entry, update your outputs in place using the feedback you received.

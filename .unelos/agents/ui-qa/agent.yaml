@@ -2,6 +2,6 @@ instructionsFile: instructions.md
 skills:
 - app-dev
 mcps:
-- playwright
+- "global/playwright"
 model: balanced
 effort: low

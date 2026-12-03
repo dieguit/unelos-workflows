@@ -1,0 +1,10 @@
+description: "Wait for CI on the PR's head commit and classify every failure."
+outcomes: [green, failed, infra, conflict]
+instructions: |
+  Read pr.md for the PR and head SHA (later fixes report a newer SHA in their feedback). Wait until every check on that SHA has finished (`gh pr checks <number> --watch`; rerun after a shell timeout). Never report while checks are still running.
+
+  For each failed job, read its log (`gh run view <run-id> --log-failed`) and quote the first real error with file:line. Classify it as code or infrastructure (no runner, cancelled before any step, network or toolchain download errors). Also report merge conflicts with the base.
+
+  Write ci.md: the SHA checked, one row per check (name, result, link), failure excerpts with your classification. Choose `green` when all passed, `failed` when any failure is code, `conflict` when the branch conflicts with its base, otherwise `infra`. Do not fix anything.
+
+  On re-entry, update your outputs in place using the feedback you received.

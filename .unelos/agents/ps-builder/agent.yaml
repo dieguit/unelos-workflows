@@ -1,0 +1,13 @@
+instructionsFile: instructions.md
+skills:
+- ps-worker
+- ps-principle-laziness-protocol
+- ps-principle-subtract-before-you-add
+- ps-principle-fix-root-causes
+- ps-principle-test-behavior-not-implementation
+- ps-principle-separate-before-serializing-shared-state
+- ps-principle-prove-it-works
+- ps-tdd
+- ps-typescript-best-practices
+- cross-platform-rust
+model: ps-smart

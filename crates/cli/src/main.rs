@@ -301,6 +301,7 @@ impl Error {
                 RuntimeError::Project(_) => "project_load_failed",
                 RuntimeError::Validation(_) => "invalid_project",
                 RuntimeError::Context(_) => "context_resolution_failed",
+                RuntimeError::ConfigDir(_) => "config_dir_missing",
                 RuntimeError::StaleExecution { .. } => "wrong_run",
             },
             Self::RuntimeOutput(_) => "runtime_io_failed",
@@ -536,14 +537,11 @@ fn run(cli: &Cli) -> Result<(), Error> {
                 let run_id = package.run_id.as_deref().expect("start selects a run");
                 let state = status(&cli.project, run_id)
                     .map_err(|_| mutation_response_error(Some(run_id)))?;
-                runtime_output::summary(&cli.project, &state)
+                runtime_output::summary(&state)
                     .map_err(|_| mutation_response_error(Some(run_id)))?
             } else if let Some(workflow) = args.workflows.first() {
-                runtime_output::summary(
-                    &cli.project,
-                    &start_workflow(&cli.project, workflow, name)?,
-                )
-                .map_err(Error::RuntimeOutput)?
+                runtime_output::summary(&start_workflow(&cli.project, workflow, name)?)
+                    .map_err(Error::RuntimeOutput)?
             } else {
                 let descriptions = list_workflow_descriptions(&cli.project)?;
                 let mut workflows = descriptions.keys().collect::<Vec<_>>();
@@ -558,8 +556,7 @@ fn run(cli: &Cli) -> Result<(), Error> {
         }
         Command::Status { target } => {
             let state = status(&cli.project, &target.run_id)?;
-            let value =
-                runtime_output::status(&cli.project, &state).map_err(Error::RuntimeOutput)?;
+            let value = runtime_output::status(&state).map_err(Error::RuntimeOutput)?;
             emit(&value, cli.json, runtime_output::readable(&value))?;
         }
         Command::Next { target } => {
@@ -573,14 +570,12 @@ fn run(cli: &Cli) -> Result<(), Error> {
             target,
         } => {
             let state = complete_node(&cli.project, &target.run_id, node, outcome.as_deref())?;
-            let value =
-                runtime_output::summary(&cli.project, &state).map_err(Error::RuntimeOutput)?;
+            let value = runtime_output::summary(&state).map_err(Error::RuntimeOutput)?;
             emit(&value, cli.json, runtime_output::readable(&value))?;
         }
         Command::Approve { node, target } => {
             let state = approve_node(&cli.project, &target.run_id, node)?;
-            let value =
-                runtime_output::summary(&cli.project, &state).map_err(Error::RuntimeOutput)?;
+            let value = runtime_output::summary(&state).map_err(Error::RuntimeOutput)?;
             emit(&value, cli.json, runtime_output::readable(&value))?;
         }
         Command::Reject {
@@ -589,14 +584,12 @@ fn run(cli: &Cli) -> Result<(), Error> {
             target,
         } => {
             let state = reject_node(&cli.project, &target.run_id, node, reason)?;
-            let value =
-                runtime_output::summary(&cli.project, &state).map_err(Error::RuntimeOutput)?;
+            let value = runtime_output::summary(&state).map_err(Error::RuntimeOutput)?;
             emit(&value, cli.json, runtime_output::readable(&value))?;
         }
         Command::Rename { name, run_id } => {
             let state = rename_run(&cli.project, run_id, name)?;
-            let value =
-                runtime_output::summary(&cli.project, &state).map_err(Error::RuntimeOutput)?;
+            let value = runtime_output::summary(&state).map_err(Error::RuntimeOutput)?;
             emit(&value, cli.json, runtime_output::readable(&value))?;
         }
     }

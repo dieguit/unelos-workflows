@@ -1,0 +1,10 @@
+description: "Frame the variant under test, a blinded organic prompt, the rubric and sandboxes."
+skills:
+- ps-arena
+instructions: |
+  Read brief.md. Name the variant under test (a skill, prompt, agent instruction, or config) and what behavior counts as success. Write:
+  - candidate-brief.md: one organic request a user would type, stating the goal only. No words like eval, test, judge, rubric, score, compare, benchmark, candidate, or arena; no hint that other runs exist; no request to list which skills or files were used.
+  - rubric.md (judge only): 3 to 6 concrete criteria and the evidence for each.
+  - sandboxes.md: for each panelist (ps-panel-a, ps-panel-b, ps-panel-c), a sanitized, project-shaped directory under the scratch folder named in brief.md with the variant in place and any context an organic task would have. Create the directories now.
+
+  On re-entry, update your outputs in place using the feedback you received.

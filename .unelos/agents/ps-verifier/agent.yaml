@@ -1,0 +1,11 @@
+instructionsFile: instructions.md
+skills:
+- ps-worker
+- ps-principle-prove-it-works
+- ps-principle-explain-the-number
+- ps-principle-test-behavior-not-implementation
+- ps-blast-radius
+- ps-benchmark-checklist
+mcps:
+- "global/playwright"
+model: ps-fast

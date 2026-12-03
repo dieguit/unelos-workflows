@@ -20,16 +20,10 @@ pub fn complete(
             current: state.run_id,
         });
     }
-    let project = super::load_run_project(project_root, &state)?;
+    let project = super::load_run_project(&state)?;
     crate::validate_project(&project)?;
     let candidate = prepare_completion(&project, &state, expected_execution_id, outcome, reason)?;
-    artifacts::prepare_work_directories(
-        &candidate,
-        &project
-            .project_root
-            .join(".unelos/runs")
-            .join(&state.run_id),
-    )?;
+    artifacts::prepare_work_directories(&candidate, &super::run_dir(&state.run_id)?)?;
     store.update(&candidate)?;
     store.run(&candidate.run_id)
 }
@@ -51,7 +45,7 @@ pub(super) fn prepare_completion(
         }
     };
     packet_for_state(project, state)?;
-    verify_work_outputs(&project.project_root, state, expected_execution_id)?;
+    verify_work_outputs(state, expected_execution_id)?;
     let node = project
         .workflow
         .nodes

@@ -1,0 +1,14 @@
+description: "Write the PR title and body from the run's evidence."
+skills:
+- ps-technical-writing
+- ps-unslop
+instructions: |
+  Read brief.md. If this run chains earlier workflows, their artifacts are under this run's directory (.unelos/runs/<run>/); read the latest summary.md, change.md and verification.md there if present.
+
+  Write pr-draft.md:
+  - Branch name, base (trunk from brief.md's project facts), and the exact files to commit (from change.md, or `git status` when there is none). Never include unrelated work.
+  - Title: `type(scope): subject`, naming a real symbol when one carries the change.
+  - Body under 40 lines with these headings in order, empty ones dropped: Why, What changed, Scope, Tradeoffs, Blast Radius, Verification. Link to evidence instead of pasting logs.
+  Do not run git or gh.
+
+  On re-entry, update your outputs in place using the feedback you received.

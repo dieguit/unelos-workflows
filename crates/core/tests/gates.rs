@@ -7,6 +7,7 @@ use unelos_core::{
 };
 
 fn project_copy() -> (TempDir, Utf8PathBuf) {
+    support::isolate_config();
     let temp = TempDir::new().unwrap();
     let root = Utf8Path::from_path(temp.path()).unwrap().to_owned();
     temp.copy_from(
@@ -34,8 +35,11 @@ fn waiting(root: &Utf8Path, name: &str) -> RunState {
     complete(root, name, "task-1", None, None).unwrap()
 }
 
-fn state_path(root: &Utf8Path, name: &str) -> Utf8PathBuf {
-    root.join(".unelos/runs").join(name).join("state.json")
+fn state_path(name: &str) -> Utf8PathBuf {
+    unelos_core::runs_dir()
+        .unwrap()
+        .join(name)
+        .join("state.json")
 }
 
 fn replace_fixture_text(text: &str, from: &str, to: &str) -> String {
@@ -45,7 +49,7 @@ fn replace_fixture_text(text: &str, from: &str, to: &str) -> String {
 }
 
 fn assert_unchanged(root: &Utf8Path, name: &str, before: &[u8], state: &RunState) {
-    assert_eq!(fs::read(state_path(root, name)).unwrap(), before);
+    assert_eq!(fs::read(state_path(name)).unwrap(), before);
     assert_eq!(status(root, &state.run_id).unwrap(), *state);
 }
 
@@ -90,7 +94,9 @@ fn rejection_persists_feedback_and_approval_resumes_loop_with_fresh_ids() {
     let gate = complete(&root, "gate-loop", "task-3", None, None).unwrap();
     assert_eq!(record(&gate).execution_id, "gate-4");
 
-    let state_path = root.join(".unelos/runs/gate-loop/state.json");
+    let state_path = unelos_core::runs_dir()
+        .unwrap()
+        .join("gate-loop/state.json");
     let before = fs::read(&state_path).unwrap();
     assert!(approve(&root, "gate-loop", "gate-2").is_err());
     assert!(reject(&root, "gate-loop", "gate-2", "old decision").is_err());
@@ -118,7 +124,7 @@ fn invalid_reasons_and_wrong_work_kinds_do_not_mutate_saved_state() {
     for reason in ["", " \t\n", "\u{2003}\u{00a0}"] {
         let (_temp, root) = project_copy();
         waiting(&root, "bad-reason");
-        let path = state_path(&root, "bad-reason");
+        let path = state_path("bad-reason");
         let before = fs::read(&path).unwrap();
         assert!(reject(&root, "bad-reason", "gate-2", reason).is_err());
         assert_unchanged(
@@ -132,7 +138,7 @@ fn invalid_reasons_and_wrong_work_kinds_do_not_mutate_saved_state() {
     let (_temp, root) = project_copy();
     let project = load_project(&root, "implement-feature").unwrap();
     start(&project, "not-gate", "Request").unwrap();
-    let before = fs::read(state_path(&root, "not-gate")).unwrap();
+    let before = fs::read(state_path("not-gate")).unwrap();
     assert!(approve(&root, "not-gate", "task-1").is_err());
     assert!(reject(&root, "not-gate", "task-1", "reason").is_err());
     assert_unchanged(
@@ -150,7 +156,7 @@ fn invalid_reasons_and_wrong_work_kinds_do_not_mutate_saved_state() {
     .unwrap();
     let project = load_project(&root, "implement-feature").unwrap();
     start(&project, "not-gate-parallel", "Request").unwrap();
-    let before = fs::read(state_path(&root, "not-gate-parallel")).unwrap();
+    let before = fs::read(state_path("not-gate-parallel")).unwrap();
     assert!(approve(&root, "not-gate-parallel", "task-1").is_err());
     assert!(reject(&root, "not-gate-parallel", "task-1", "reason").is_err());
     assert_unchanged(
@@ -165,7 +171,7 @@ fn invalid_reasons_and_wrong_work_kinds_do_not_mutate_saved_state() {
 fn stale_wrong_run_and_duplicate_decisions_leave_saved_state_unchanged() {
     let (_temp, root) = project_copy();
     let waiting = waiting(&root, "stale-gate");
-    let path = state_path(&root, "stale-gate");
+    let path = state_path("stale-gate");
     let before = fs::read(&path).unwrap();
     assert!(approve(&root, "stale-gate", "gate-99").is_err());
     assert!(approve(&root, "other-run", "gate-2").is_err());
@@ -189,7 +195,7 @@ fn decision_checks_gate_material_and_rejects_directories_instead_of_files() {
             if as_directory {
                 fs::create_dir(&artifact).unwrap();
             }
-            let path = state_path(&root, "missing-gate-input");
+            let path = state_path("missing-gate-input");
             let before = fs::read(&path).unwrap();
             let result = if decision == "approve" {
                 approve(&root, "missing-gate-input", "gate-2")
@@ -206,7 +212,7 @@ fn decision_checks_gate_material_and_rejects_directories_instead_of_files() {
 fn live_successor_and_gate_definition_are_validated_before_decision() {
     let (_temp, root) = project_copy();
     waiting(&root, "missing-skill-gate");
-    let path = state_path(&root, "missing-skill-gate");
+    let path = state_path("missing-skill-gate");
     let before = fs::read(&path).unwrap();
     fs::remove_file(root.join(".unelos/skills/verification/SKILL.md")).unwrap();
     assert!(approve(&root, "missing-skill-gate", "gate-2").is_err());
@@ -223,7 +229,7 @@ fn live_successor_and_gate_definition_are_validated_before_decision() {
     let changed = original.replace("inputs: [plan.md]", "inputs: []");
     assert_ne!(changed, original);
     fs::write(&workflow, changed).unwrap();
-    let path = state_path(&root, "changed-gate");
+    let path = state_path("changed-gate");
     let before = fs::read(&path).unwrap();
     assert!(approve(&root, "changed-gate", "gate-2").is_err());
     assert_eq!(fs::read(path).unwrap(), before);
@@ -240,7 +246,7 @@ fn live_successor_and_gate_definition_are_validated_before_decision() {
         let edited = replace_fixture_text(&original, gate, replacement);
         assert_ne!(edited, original);
         fs::write(workflow, edited).unwrap();
-        let path = state_path(&root, "removed-or-changed-gate");
+        let path = state_path("removed-or-changed-gate");
         let before = fs::read(&path).unwrap();
         assert!(approve(&root, "removed-or-changed-gate", "gate-2").is_err());
         assert_eq!(fs::read(path).unwrap(), before);
@@ -262,7 +268,7 @@ fn gate_feedback_validation_matches_presented_artifacts_and_rejects_tampering() 
         Some("revise\nplan")
     );
 
-    let path = state_path(&root, "feedback-validation");
+    let path = state_path("feedback-validation");
     let mut saved: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     saved["current"]["feedback"]["artifacts"] = serde_json::json!([]);
     fs::write(&path, serde_json::to_vec(&saved).unwrap()).unwrap();
@@ -276,13 +282,15 @@ fn gate_feedback_validation_matches_presented_artifacts_and_rejects_tampering() 
         let (_temp, root) = project_copy();
         waiting(&root, "unsafe-gate-feedback");
         reject(&root, "unsafe-gate-feedback", "gate-2", "revise").unwrap();
-        let path = state_path(&root, "unsafe-gate-feedback");
+        let path = state_path("unsafe-gate-feedback");
         let mut saved: serde_json::Value =
             serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         let artifact_path = if linked {
             let target = root.join("outside.md");
             fs::write(&target, "outside").unwrap();
-            let producer = root.join(".unelos/runs/unsafe-gate-feedback/other");
+            let producer = unelos_core::runs_dir()
+                .unwrap()
+                .join("unsafe-gate-feedback/other");
             fs::create_dir(&producer).unwrap();
             let link = producer.join("linked.md");
             symlink(target, &link).unwrap();
@@ -318,12 +326,9 @@ fn finished_and_new_same_identity_run_cannot_replay_prior_gate_decision() {
 
     let next_run = start(&project, "second-gate-run", "Request").unwrap();
     assert_eq!(record(&next_run).execution_id, "gate-1");
-    let before = fs::read(state_path(&root, "second-gate-run")).unwrap();
+    let before = fs::read(state_path("second-gate-run")).unwrap();
     assert!(approve(&root, "first-gate-run", "gate-1").is_err());
-    assert_eq!(
-        fs::read(state_path(&root, "second-gate-run")).unwrap(),
-        before
-    );
+    assert_eq!(fs::read(state_path("second-gate-run")).unwrap(), before);
 }
 
 #[test]
@@ -346,9 +351,11 @@ fn decision_prepares_only_declared_successor_and_preserves_blocked_output_path()
 
     let (_temp, root) = project_copy();
     waiting(&root, "blocked-successor");
-    let blocked = root.join(".unelos/runs/blocked-successor/implement");
+    let blocked = unelos_core::runs_dir()
+        .unwrap()
+        .join("blocked-successor/implement");
     fs::write(&blocked, "keep").unwrap();
-    let path = state_path(&root, "blocked-successor");
+    let path = state_path("blocked-successor");
     let before = fs::read(&path).unwrap();
     assert!(approve(&root, "blocked-successor", "gate-2").is_err());
     assert_eq!(fs::read(path).unwrap(), before);
@@ -441,7 +448,7 @@ fn missing_successor_producer_input_does_not_persist_decision() {
     assert_ne!(edited, original);
     fs::write(workflow, edited).unwrap();
     waiting(&root, "missing-successor-input");
-    let path = state_path(&root, "missing-successor-input");
+    let path = state_path("missing-successor-input");
     let before = fs::read(&path).unwrap();
     assert!(approve(&root, "missing-successor-input", "gate-2").is_err());
     assert_eq!(fs::read(path).unwrap(), before);
@@ -485,9 +492,11 @@ fn ordinary_task_feedback_rejects_artifacts_outside_its_source_node() {
         CurrentWork::Task(record) => record.outputs[0].path.clone(),
         _ => unreachable!(),
     };
-    let path = state_path(&root, "task-feedback-ownership");
+    let path = state_path("task-feedback-ownership");
     let mut saved: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     saved["current"]["feedback"]["artifacts"][0]["path"] = plan_path.to_string().into();
     fs::write(path, serde_json::to_vec(&saved).unwrap()).unwrap();
     assert!(status(&root, "task-feedback-ownership").is_err());
 }
+
+mod support;

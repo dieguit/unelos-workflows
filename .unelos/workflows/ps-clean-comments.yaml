@@ -1,0 +1,44 @@
+name: ps-clean-comments
+description: "Use when you want noisy code comments removed: a report-only reviewer lists them, you approve, then they are removed and checks run."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: audit
+  audit:
+    task: ps-audit-comments
+    agent: ps-comment-reviewer
+    execution: subagent
+    inputs: [brief.md]
+    outputs: [comments.md]
+    next: accept
+  accept:
+    type: human-gate
+    description: Approve the MUST KILL list (reject with the ones to keep).
+    inputs: [comments.md]
+    next: {approved: remove, rejected: audit}
+  remove:
+    task: ps-remove-comments
+    agent: ps-builder
+    execution: subagent
+    inputs: [comments.md]
+    outputs: [change.md]
+    next: checks
+  checks:
+    task: ps-run-checks
+    agent: ps-verifier
+    execution: subagent
+    inputs: [brief.md, change.md]
+    outputs: [checks.md]
+    next: {pass: summarize, fail: remove}
+  summarize:
+    task: ps-summarize
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md, change.md, checks.md]
+    outputs: [summary.md]
+    next: done
+  done: {type: end}

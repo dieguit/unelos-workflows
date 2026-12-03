@@ -1,0 +1,9 @@
+description: "Frame the decision, a blinded candidate brief, and the judge's rubric."
+skills:
+- ps-arena
+instructions: |
+  Read brief.md. Name the decision this bake-off settles. Write:
+  - candidate-brief.md: what a user would ask for, stated as an organic request with the goal and constraints. No mention of rubrics, judging, comparison, or other candidates.
+  - rubric.md (for the judge only): 3 to 6 concrete criteria, how to score each, and what evidence counts.
+
+  On re-entry, update your outputs in place using the feedback you received.

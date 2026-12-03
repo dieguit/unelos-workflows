@@ -1,0 +1,36 @@
+name: ps-encode-lesson
+description: "Use when agents keep making the same mistake in this repo and you want it made impossible: find the repeated classes, enforce each with architecture, types, a lint or a test (docs last), and prove each check fails on a real past mistake."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: find
+  find:
+    task: ps-find-lessons
+    agent: ps-investigator
+    execution: subagent
+    inputs: [brief.md]
+    outputs: [lessons.md]
+    next: approve
+  approve:
+    type: human-gate
+    description: Approve the classes and the enforcement level for each, or reject with changes.
+    inputs: [lessons.md]
+    next: {approved: build, rejected: find}
+  build:
+    type: workflow
+    workflow: ps-build-and-prove
+    inputs: {brief.md: brief.md, plan.md: lessons.md}
+    outputs: {change.md: change.md, verification.md: verification.md}
+    next: {verified: summarize, blocked: done}
+  summarize:
+    task: ps-summarize
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md, lessons.md, change.md, verification.md]
+    outputs: [summary.md]
+    next: done
+  done: {type: end}

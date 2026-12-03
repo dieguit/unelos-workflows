@@ -6,6 +6,7 @@ use unelos_core::{
 };
 
 fn project_copy() -> (TempDir, Utf8PathBuf) {
+    support::isolate_config();
     let temp = TempDir::new().unwrap();
     temp.copy_from(
         Utf8Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/project"),
@@ -63,7 +64,7 @@ fn rename_keeps_rendered_delegated_prompt_paths_valid() {
         fs::read_to_string(output).unwrap(),
         "Worker output after rename"
     );
-    assert!(root.join(".unelos/runs").join(run_id).is_dir());
+    assert!(unelos_core::runs_dir().unwrap().join(run_id).is_dir());
     assert!(!root.join(".unelos/rename.json").exists());
 }
 
@@ -81,7 +82,7 @@ fn rename_preserves_history_gate_feedback_and_current_work_references() {
     let renamed = rename_run(&root, &started.run_id, "updated-feature").unwrap();
     assert_eq!(renamed.history.len(), rejected.history.len());
 
-    let runs = root.join(".unelos").join("runs");
+    let runs = unelos_core::runs_dir().unwrap();
     let old_prefix = runs.join("updated-feature");
     let new_prefix = runs.join(&started.run_id);
     let reference_paths = |work: &CurrentWork| {
@@ -150,7 +151,7 @@ fn rename_preserves_every_repeated_parallel_worker_report() {
         assert!(report
             .report
             .path
-            .starts_with(root.join(".unelos/runs").join(&started.run_id)));
+            .starts_with(unelos_core::runs_dir().unwrap().join(&started.run_id)));
     }
     let packet = next(&root, &started.run_id).unwrap();
     let unelos_core::WorkPacket::Parallel(packet) = packet else {
@@ -188,8 +189,8 @@ fn rename_validates_name_id_collision_and_same_name_settlement() {
 fn legacy_state_without_naming_metadata_can_be_renamed() {
     let (_temp, root) = project_copy();
     let started = start_workflow(&root, "implement-feature", Some("legacy-run")).unwrap();
-    let path = root
-        .join(".unelos/runs")
+    let path = unelos_core::runs_dir()
+        .unwrap()
         .join(&started.run_id)
         .join("state.json");
     let mut saved: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
@@ -212,7 +213,14 @@ fn renamed_finished_run_id_is_not_reused_after_sequence_reset() {
     let first = start_workflow(&root, "implement-feature", None).unwrap();
     assert!(matches!(first.current, CurrentWork::Finished { .. }));
     rename_run(&root, &first.run_id, "renamed-finished-run").unwrap();
-    fs::remove_file(root.join(".unelos/run-sequence")).unwrap();
+    fs::remove_file(
+        unelos_core::runs_dir()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("run-sequence"),
+    )
+    .unwrap();
 
     let second = start_workflow(&root, "implement-feature", None).unwrap();
     assert!(matches!(second.current, CurrentWork::Finished { .. }));
@@ -227,7 +235,7 @@ fn rename_preserves_reports_id_and_packet_paths() {
         panic!("task");
     };
     fs::write(&record.outputs[0].path, "Keep these bytes").unwrap();
-    let old_directory = root.join(".unelos/runs").join(&started.run_id);
+    let old_directory = unelos_core::runs_dir().unwrap().join(&started.run_id);
     fs::write(
         old_directory.join("ledger.md"),
         "Controller prose stays unchanged",
@@ -255,3 +263,5 @@ fn rename_preserves_reports_id_and_packet_paths() {
         "Controller prose stays unchanged"
     );
 }
+
+mod support;

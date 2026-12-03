@@ -1,0 +1,10 @@
+description: "Load the existing profile or capture a live one on the matching surface."
+skills:
+- ps-principle-guard-the-context-window
+outcomes: [captured, unavailable]
+instructions: |
+  Read brief.md. If the user pointed at an existing artifact (cpuprofile, trace, heap snapshot, spindump, logs), identify its format and load it read-only. Otherwise capture the live signal on the matching surface with the run instructions in brief.md's project facts: a CPU profile for a spinning process, a heap snapshot for a leak, a trace for a glitch.
+
+  Write capture.md: artifact paths, format, how it was captured, and the symptom it shows. Choose `captured`, or `unavailable` when no artifact exists and the surface cannot be reached (say what is needed).
+
+  On re-entry, update your outputs in place using the feedback you received.

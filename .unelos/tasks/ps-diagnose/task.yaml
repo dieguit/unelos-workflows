@@ -1,0 +1,10 @@
+description: "Narrow the root cause with runtime evidence."
+skills:
+- ps-principle-attack-the-premise
+- ps-why
+instructions: |
+  Read every input. List candidate hypotheses, then rule them out with runtime evidence (instrumentation, logs, bisecting, targeted runs), each pass taking the split that cuts the most remaining space. Check history for regressions when relevant.
+
+  Write cause.md: the surviving root cause with evidence, the hypotheses ruled out and how, the first place the system went wrong (file:line), and the smallest fix the evidence justifies. End with a "How to prove it" section: the exact repro from repro.md and what passing looks like. If two fixes on the same premise already failed (see feedback), write that premise down and test it directly first. Do not edit project code.
+
+  On re-entry, update your outputs in place using the feedback you received.

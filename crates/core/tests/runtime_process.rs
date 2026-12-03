@@ -11,6 +11,7 @@ use std::{
 const RESULT_PREFIX: &str = "UNELOS_RUNTIME_RESULT:";
 
 fn project_copy() -> (TempDir, camino::Utf8PathBuf) {
+    support::isolate_config();
     let temp = TempDir::new().unwrap();
     let root = Utf8Path::from_path(temp.path()).unwrap().to_owned();
     temp.copy_from(
@@ -127,7 +128,13 @@ fn process_probe() {
             .read(true)
             .write(true)
             .truncate(false)
-            .open(root.join(".unelos/runtime.lock"))
+            .open(
+                unelos_core::runs_dir()
+                    .unwrap()
+                    .parent()
+                    .unwrap()
+                    .join("runtime.lock"),
+            )
             .unwrap();
         lock.lock().unwrap();
         println!("{RESULT_PREFIX}ready");
@@ -357,7 +364,12 @@ fn concurrent_start_processes_publish_independent_runs() {
         let run = result(std::str::from_utf8(&output.stdout).unwrap());
         let name = run["name"].as_str().unwrap();
         let saved: Value = serde_json::from_slice(
-            &std::fs::read(root.join(format!(".unelos/runs/{name}/state.json"))).unwrap(),
+            &std::fs::read(
+                unelos_core::runs_dir()
+                    .unwrap()
+                    .join(format!("{name}/state.json")),
+            )
+            .unwrap(),
         )
         .unwrap();
         assert_eq!(saved, run);
@@ -436,3 +448,5 @@ fn operating_system_releases_lock_when_process_is_killed() {
     assert!(start.0, "{}{}", start.1, start.2);
     assert_eq!(result(&start.1)["name"], "after-kill");
 }
+
+mod support;

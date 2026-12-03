@@ -1,0 +1,50 @@
+name: ps-refactor
+description: "Use when you want structure changed without changing behavior: pin behavior, subtract, reshape, prove equivalence, keep only if easier to read. Not for new behavior or bug fixes."
+start: orient
+nodes:
+  orient:
+    task: ps-orient
+    agent: ps-lead
+    execution: main
+    outputs: [brief.md]
+    next: pin
+  pin:
+    task: ps-pin-behavior
+    agent: ps-builder
+    execution: subagent
+    inputs: [brief.md]
+    outputs: [pin.md]
+    next: design
+  design:
+    task: ps-design
+    agent: ps-architect
+    execution: subagent
+    inputs: [brief.md, pin.md]
+    outputs: [design.md]
+    next: build
+  build:
+    type: workflow
+    workflow: ps-build-and-prove
+    inputs: {brief.md: brief.md, plan.md: design.md}
+    outputs: {change.md: change.md, verification.md: verification.md}
+    next: {verified: keep-gate, blocked: rollback}
+  keep-gate:
+    type: human-gate
+    description: Behavior is unchanged. Is the code easier to read? Approve to keep; reject to roll back this run's changes.
+    inputs: [design.md, change.md, verification.md]
+    next: {approved: summarize, rejected: rollback}
+  rollback:
+    task: ps-rollback
+    agent: ps-builder
+    execution: subagent
+    inputs: [change.md]
+    outputs: [rollback.md]
+    next: done
+  summarize:
+    task: ps-summarize
+    agent: ps-writer
+    execution: subagent
+    inputs: [brief.md, design.md, change.md, verification.md]
+    outputs: [summary.md]
+    next: done
+  done: {type: end}
