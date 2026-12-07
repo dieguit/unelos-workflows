@@ -8,6 +8,6 @@ instructions: |
 
   Read every input. Verify the goal on the real surface (run the app, the CLI, the request, the original repro), using the run/check instructions in brief.md's project facts. Run the proof in plan.md's "How to prove it" section (the original repro for a bug, the behavior pin for a refactor, the new behavior for a feature, each new check failing on its past mistake for a lesson), then one adjacent path that could have broken.
 
-  Write verification.md: what you ran, observed output, and the verdict. Choose `pass` only with direct evidence. Choose `fail` with exact reproduction steps. Choose `inconclusive` when the surface could not be reached or the evidence is ambiguous, and say what is missing.
+  Write verification.md: what you ran, observed output, and the verdict. Embed every screenshot or image inline as `![note](relative/path.png)` (path relative to this file); a bare path is not enough. Choose `pass` only with direct evidence. Choose `fail` with exact reproduction steps. Choose `inconclusive` when the surface could not be reached or the evidence is ambiguous, and say what is missing.
 
   On re-entry, update your outputs in place using the feedback you received.

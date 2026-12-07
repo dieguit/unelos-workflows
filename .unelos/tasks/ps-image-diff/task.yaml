@@ -5,6 +5,6 @@ outcomes: [nonzero, next, complete]
 instructions: |
   Read baseline.md and change.md. First verify every baseline file still matches its recorded SHA-256; a mismatch is a `nonzero` result naming the tampered file. Run the harness and diff each migrated component and state against its baseline image.
 
-  Write diff.md: per component and state, the pixel difference and diff image path. Choose `nonzero` when the current component differs at all, `next` when it is at zero and components remain, `complete` when every component is at zero.
+  Write diff.md: per component and state, the pixel difference and the diff image embedded inline as `![note](relative/path.png)` (path relative to diff.md). Choose `nonzero` when the current component differs at all, `next` when it is at zero and components remain, `complete` when every component is at zero.
 
   On re-entry, update your outputs in place using the feedback you received.

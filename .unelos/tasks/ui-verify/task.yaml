@@ -17,7 +17,7 @@ instructions: |
   changed component for the same behaviour.
 
   Write the bound ui-verification.md: one row per criterion with pass/fail, URL,
-  screenshot path and a one-line note; then console errors; then anything
+  inline screenshot (`![note](relative/path.png)`) and a one-line note; then console errors; then anything
   unchecked and why.
 
   Choose pass only if every criterion passes. Choose fail if any fails. Choose

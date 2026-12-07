@@ -51,4 +51,4 @@ The Pencil file is `docs/ignored/design.pen`. Frames are named like `Skills list
 
 ## Evidence
 
-Save screenshots under the run's output folder next to the report and reference them by relative path. Record the URL (with mock mode), viewport, and browser console errors for every check.
+Save screenshots under the run's output folder next to the report and embed them inline in the report with `![note](relative/path.png)` (relative to the report file); a bare path is not enough. Record the URL (with mock mode), viewport, and browser console errors for every check.
