@@ -307,6 +307,11 @@ mod tests {
             name: name.into(),
             workflow_name: "implement-feature".into(),
             request: "demo".into(),
+            from: None,
+            start_context: vec![],
+            start_inputs: Default::default(),
+            inline: false,
+            project_root: ".".into(),
             naming_pending: false,
             current: CurrentWork::Task(ExecutionRecord {
                 node_id: "implement".into(),

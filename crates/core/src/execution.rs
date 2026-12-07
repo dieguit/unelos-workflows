@@ -73,6 +73,17 @@ pub struct ExecutionPackage {
     pub controller_instructions: String,
     pub worker_prompt: Option<String>,
     pub worker_prompts: Vec<WorkerPrompt>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handoff: Option<FinishedHandoff>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct FinishedHandoff {
+    pub path: camino::Utf8PathBuf,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arguments: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -295,6 +306,7 @@ pub fn render_execution_package(
         controller_instructions: format!("{}\n{block}", include_str!("instructions/controller.md")),
         worker_prompt,
         worker_prompts,
+        handoff: None,
     })
 }
 

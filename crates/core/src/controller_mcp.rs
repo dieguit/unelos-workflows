@@ -1,7 +1,7 @@
 use crate::session_binding::{
     canonical, fail, io_error, PendingStart, SessionContext, SessionError, SessionService,
 };
-use crate::{CompletionControl, ExecutionOperation};
+use crate::{runtime::StartArguments, CompletionControl, ExecutionOperation};
 use rmcp::{model::*, service::RequestContext, ErrorData, RoleServer, ServerHandler};
 use serde_json::{json, Value};
 
@@ -31,11 +31,11 @@ pub fn tool_definitions() -> Vec<Tool> {
         let mut schema = match *name {
             "start" => {
                 let step = json!({"oneOf":[
-                    object(json!({"workflow":string,"inputs":{"type":"object","additionalProperties":string},"stopOn":{"type":"array","items":string}}), &["workflow"]),
+                    object(json!({"workflow":string,"inputs":{"type":"object","additionalProperties":string},"on":{"type":"object","additionalProperties":string}}), &["workflow"]),
                     object(json!({"gate":string}), &["gate"])
                 ]});
-                let mut schema = object(json!({"workflow":string,"steps":{"type":"array","minItems":1,"items":step},"name":string,"request":{"type":"string","description":"The user's goal in their words; every worker receives it"}}), &[]);
-                schema["oneOf"] = json!([{"required":["workflow"]},{"required":["steps"]}]);
+                let mut schema = object(json!({"workflow":string,"steps":{"type":"array","minItems":1,"items":step},"name":string,"request":{"type":"string","description":"The user's goal in their words; every worker receives it"},"from":{"type":"string","description":"Predecessor run ID in this project"},"context":{"type":"array","items":string},"inputs":{"type":"object","additionalProperties":string}}), &[]);
+                schema["oneOf"] = json!([{"required":["workflow"]},{"required":["steps"],"not":{"required":["inputs"]}}]);
                 schema
             },
             "resume" => object(json!({"runId":string}), &["runId"]),
@@ -99,22 +99,12 @@ fn required<'a>(input: &'a Value, key: &str) -> Result<&'a str, SessionError> {
         .ok_or_else(|| fail("invalid_control", format!("Missing string {key}")))
 }
 
-enum StartTarget<'a> {
-    Workflow(&'a str),
-    Steps(Vec<crate::InlineStep>),
-}
-
-fn start_target(input: &Value) -> Result<StartTarget<'_>, SessionError> {
-    match (input.get("workflow"), input.get("steps")) {
-        (Some(_), None) => required(input, "workflow").map(StartTarget::Workflow),
-        (None, Some(steps)) => serde_json::from_value(steps.clone())
-            .map(StartTarget::Steps)
-            .map_err(|e| fail("invalid_control", format!("Invalid steps: {e}"))),
-        _ => Err(fail(
-            "invalid_control",
-            "Provide exactly one of workflow or steps",
-        )),
+fn start_arguments(mut input: Value) -> Result<StartArguments, SessionError> {
+    if let Some(args) = input.as_object_mut() {
+        args.remove("unelos_context");
     }
+    serde_json::from_value(input)
+        .map_err(|e| fail("invalid_control", format!("Invalid start arguments: {e}")))
 }
 
 impl SessionService {
@@ -146,9 +136,15 @@ impl SessionService {
         }
         let entry = matches!(tool, "start" | "resume");
         if entry {
-            if binding.run_id.is_some()
-                || binding.mode != if tool == "start" { "new" } else { "resume" }
-            {
+            let allowed = match binding.run_id.as_deref() {
+                None => binding.mode == if tool == "start" { "new" } else { "resume" },
+                Some(run) => {
+                    tool == "start"
+                        && input["from"].as_str() == Some(run)
+                        && crate::runtime::run_is_finished(&binding.project, run)?
+                }
+            };
+            if !allowed {
                 return Err(fail(
                     "invalid_entry",
                     "Use /unelos for a fresh start or /unelos resume to select an existing run",
@@ -175,7 +171,8 @@ impl SessionService {
         let value = match tool {
             "next" => serde_json::to_value(crate::execution_next(root, run)?).map_err(io_error)?,
             "start" => {
-                let target = start_target(input)?;
+                let arguments = start_arguments(input.clone())?;
+                arguments.target()?;
                 binding.pending_start = Some(PendingStart {
                     entry_id: binding.entry_id.clone(),
                     at: std::time::SystemTime::now()
@@ -184,16 +181,7 @@ impl SessionService {
                         .as_secs(),
                 });
                 lock.write(&binding)?;
-                let name = input["name"].as_str();
-                let request = input["request"].as_str().unwrap_or_default();
-                let result = match target {
-                    StartTarget::Workflow(workflow) => {
-                        crate::execution_start(&binding.project, workflow, name, request)
-                    }
-                    StartTarget::Steps(steps) => {
-                        crate::execution_start_inline(&binding.project, &steps, name, request)
-                    }
-                };
+                let result = arguments.start(&binding.project);
                 match result {
                     Ok(package) => serde_json::to_value(package).map_err(|_| fail("mutation_uncertain", "Start response unavailable; explicitly reconcile with /unelos resume; never retry start"))?,
                     Err(error) => {
@@ -365,18 +353,25 @@ mod tests {
 
     #[test]
     fn start_arguments_accept_steps_or_workflow_but_not_both() {
+        use crate::runtime::StartTarget;
         assert!(matches!(
-            start_target(&json!({"steps":[{"workflow":"a","stopOn":["abandoned"]},{"gate":"Continue?"}]})).unwrap(),
+            start_arguments(json!({"steps":[{"workflow":"a","on":{"abandoned":"stop"}},{"gate":"Continue?"}]})).unwrap().target().unwrap(),
             StartTarget::Steps(steps)
-                if matches!(&steps[0], crate::InlineStep::Workflow { stop_on, .. } if stop_on == &["abandoned"])
+                if matches!(&steps[0], crate::InlineStep::Workflow { on, .. } if on["abandoned"] == "stop")
                     && matches!(&steps[1], crate::InlineStep::Gate { gate } if gate == "Continue?")
         ));
         assert!(matches!(
-            start_target(&json!({"workflow":"a"})).unwrap(),
+            start_arguments(json!({"workflow":"a"}))
+                .unwrap()
+                .target()
+                .unwrap(),
             StartTarget::Workflow("a")
         ));
-        assert!(start_target(&json!({"workflow":"a","steps":[]})).is_err());
-        assert!(start_target(&json!({"steps":[{"workflow":"a","gate":"?"}]})).is_err());
+        assert!(start_arguments(json!({"workflow":"a","steps":[]}))
+            .unwrap()
+            .target()
+            .is_err());
+        assert!(start_arguments(json!({"steps":[{"workflow":"a","gate":"?"}]})).is_err());
         let start = tool_definitions()
             .into_iter()
             .find(|tool| tool.name == "start")

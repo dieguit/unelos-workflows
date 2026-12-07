@@ -291,7 +291,10 @@ impl RunStore {
                 path_error(&run_dir, source)
             }
         })?;
-        prepare(&run_dir)?;
+        if let Err(error) = prepare(&run_dir) {
+            fs::remove_dir_all(&run_dir).map_err(|source| path_error(&run_dir, source))?;
+            return Err(error);
+        }
         let state_path = run_dir.join("state.json");
         let mut state = state.clone();
         let now = now_millis();
@@ -531,6 +534,9 @@ pub(super) fn validate_artifacts(
         feedback(record.feedback.as_ref(), state, run_path)
     }
 
+    for reference in &state.start_context {
+        binding(reference, run_path, None)?;
+    }
     work(&state.current, state, run_path)?;
     for completed in &state.history {
         work(&completed.work, state, run_path)?;
@@ -645,6 +651,9 @@ mod tests {
             workflow_name: "flow".into(),
             inline: false,
             request: "request".into(),
+            from: None,
+            start_context: vec![],
+            start_inputs: Default::default(),
             naming_pending: false,
             current: CurrentWork::Finished {
                 node_id: "done".into(),

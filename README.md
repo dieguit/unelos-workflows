@@ -49,6 +49,8 @@ You can also start with the thing you need to accomplish (like `/unelos I want t
 
 There's also an "inline workflows" feature, which I found quite useful. If no single workflow covers the whole request, the coordinator can suggest a chain of existing workflows and ask you before starting it.
 
+A workflow can produce a `handoff.yaml` artifact to start the next run in the same session after it finishes. Put either `workflow: <name>` (with optional `inputs`, mapping declared inputs to context names) or `steps` in the file, plus optional `context` (a list of artifact names to copy), `name`, and `request`. Inline steps can map their own `inputs` to context names. For a workflow with multiple endings, a step's `on` must map every end node to `next`, `stop`, or a later step ID (workflow stem, `-2` and subsequent suffixes for repeats, or `gate-N`). The coordinator adds `from` automatically; the producing workflow must own any required approval.
+
 To pick up a run or turn off Unelos for the session, use `/unelos resume` or `/unelos off` in OpenCode, and `/unelos-resume` or `/unelos-off` in Claude Code. The **Runs** screen shows progress and artifacts; you still answer [gates](#human-gates) in the harness chat.
 
 To try the workflow-design tool, type `/unelos` and pick `global/workflow-design`. It needs Python 3 to look through past sessions.

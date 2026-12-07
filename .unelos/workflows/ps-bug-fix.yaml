@@ -32,7 +32,7 @@ nodes:
     workflow: ps-build-and-prove
     inputs: {brief.md: brief.md, plan.md: cause.md}
     outputs: {change.md: change.md, verification.md: verification.md}
-    next: {verified: summarize, blocked: done}
+    next: {verified: summarize, blocked: blocked}
   summarize:
     task: ps-summarize
     agent: ps-writer
@@ -41,3 +41,4 @@ nodes:
     outputs: [summary.md]
     next: done
   done: {type: end}
+  blocked: {type: end}

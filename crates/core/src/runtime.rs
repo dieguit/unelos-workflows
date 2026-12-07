@@ -22,7 +22,8 @@ pub use runs_ui::{
 
 pub use commands::{approve_node, complete_node, reject_node};
 pub use completion::complete;
-pub use execution::{execution_mutate, execution_next, execution_start};
+pub use execution::{execution_mutate, execution_next, execution_start, StartContext};
+pub(crate) use execution::{StartArguments, StartTarget};
 mod inline;
 pub use gates::{approve, reject};
 pub use inline::{execution_start_inline, InlineStep};
@@ -42,6 +43,12 @@ pub struct RunState {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub inline: bool,
     pub request: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub start_context: Vec<ArtifactReference>,
+    #[serde(default, skip_serializing_if = "indexmap::IndexMap::is_empty")]
+    pub start_inputs: indexmap::IndexMap<String, String>,
     #[serde(default)]
     pub naming_pending: bool,
     pub current: CurrentWork,
@@ -53,6 +60,14 @@ pub struct RunState {
 impl RunState {
     pub fn is_finished(&self) -> bool {
         matches!(self.current, CurrentWork::Finished { .. })
+    }
+
+    fn first_context(&self) -> &[ArtifactReference] {
+        if self.history.is_empty() {
+            &self.start_context
+        } else {
+            &[]
+        }
     }
 
     pub(crate) fn allocate_execution_id(&mut self, gate: bool) -> Result<String, RuntimeError> {
@@ -281,7 +296,14 @@ fn start_prepared(
     naming_pending: bool,
     store: &store::RunStore,
 ) -> Result<RunState, RuntimeError> {
-    let state = prepare_start_state(project, run_id, name, request, naming_pending)?;
+    let state = prepare_start_state(
+        project,
+        run_id,
+        name,
+        request,
+        naming_pending,
+        Default::default(),
+    )?;
     store.publish(&state, |run| {
         artifacts::prepare_work_directories(&state, run)
     })?;
@@ -294,6 +316,7 @@ fn prepare_start_state(
     name: &str,
     request: &str,
     naming_pending: bool,
+    inherited: execution::InheritedInputs,
 ) -> Result<RunState, RuntimeError> {
     let node_id = &project.workflow.start;
     check_node_id(node_id, "Node")?;
@@ -308,6 +331,9 @@ fn prepare_start_state(
             project.workflow.name.clone()
         },
         request: request.into(),
+        from: inherited.from,
+        start_context: inherited.context,
+        start_inputs: inherited.inputs,
         inline: false,
         naming_pending,
         current: CurrentWork::Finished {
@@ -333,6 +359,12 @@ pub fn prepare_work(
 
 pub(crate) fn stored_runs(project_root: &Utf8Path) -> Result<Vec<RunState>, RuntimeError> {
     store::RunStore::open(project_root)?.runs()
+}
+
+pub(crate) fn run_is_finished(project_root: &Utf8Path, run_id: &str) -> Result<bool, RuntimeError> {
+    Ok(store::RunStore::open(project_root)?
+        .run(run_id)?
+        .is_finished())
 }
 
 pub fn status(project_root: &Utf8Path, run_id: &str) -> Result<RunState, RuntimeError> {
@@ -462,6 +494,14 @@ fn packet_for_snapshot(
     };
     if require_inputs {
         artifacts::ensure_inputs_are_files(record)?;
+        for context in state.first_context() {
+            artifacts::require_regular_file(&context.path).map_err(|cause| {
+                RuntimeError::InvalidState(format!(
+                    "start context {} is unavailable: {cause}",
+                    context.path
+                ))
+            })?;
+        }
     }
     let node = project
         .workflow
@@ -538,7 +578,7 @@ fn packet_for_snapshot(
         }
         _ => return Err(mismatch(&record.node_id, "current Node kind changed")),
     };
-    let packet = crate::build_work_packet(project, input)?;
+    let mut packet = crate::build_work_packet(project, input)?;
     if let (CurrentWork::Parallel(_), WorkPacket::Parallel(packet)) = (&state.current, &packet) {
         if packet.workers.len() != record.worker_reports.len() {
             return Err(mismatch(
@@ -554,6 +594,24 @@ fn packet_for_snapshot(
                 ));
             }
         }
+    }
+    let add_context = |inputs: &mut Vec<ArtifactReference>| {
+        for reference in state.first_context() {
+            if !inputs.iter().any(|input| input.path == reference.path) {
+                inputs.push(reference.clone());
+            }
+        }
+    };
+    match &mut packet {
+        WorkPacket::Task(task) => add_context(&mut task.packet.inputs),
+        WorkPacket::Parallel(parallel) => {
+            add_context(&mut parallel.inputs);
+            for worker in &mut parallel.workers {
+                add_context(&mut worker.inputs);
+            }
+        }
+        WorkPacket::HumanGate(gate) => add_context(&mut gate.artifacts),
+        WorkPacket::Finished(_) => {}
     }
     Ok(packet)
 }
@@ -741,6 +799,9 @@ mod tests {
             workflow_name: "implement-feature".into(),
             inline: false,
             request: "Change color".into(),
+            from: None,
+            start_context: vec![],
+            start_inputs: Default::default(),
             naming_pending: false,
             current: CurrentWork::Finished {
                 node_id: "done".into(),

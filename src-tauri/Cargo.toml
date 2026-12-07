@@ -1,6 +1,6 @@
 [package]
 name = "tauri-native"
-version = "0.2.0"
+version = "0.2.1"
 description = "Build and run agentic workflows"
 authors = ["you"]
 edition = "2021"

@@ -353,7 +353,7 @@ where
     deserializer.deserialize_map(StrictMap(std::marker::PhantomData))
 }
 
-fn strict_string_map<'de, D: Deserializer<'de>>(
+pub(crate) fn strict_string_map<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<IndexMap<String, String>, D::Error> {
     strict_map::<D, StrictStringValue>(deserializer).map(|values| {

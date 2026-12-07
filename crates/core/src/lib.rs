@@ -87,8 +87,8 @@ pub use definitions::*;
 pub use execution::{
     parse_parallel_results, parse_worker_result, read_brief, render_execution_package,
     CompletionControl, ExecutionEntry, ExecutionError, ExecutionIdentity, ExecutionOperation,
-    ExecutionPackage, ResumeContext, ResumeFile, RunCatalog, RunSummary, WorkerPrompt,
-    WorkerResult, WorkerStatus,
+    ExecutionPackage, FinishedHandoff, ResumeContext, ResumeFile, RunCatalog, RunSummary,
+    WorkerPrompt, WorkerResult, WorkerStatus,
 };
 pub use graph::{build_graph, GraphEdge, GraphNode, NodeKind, WorkflowGraph};
 pub use install::{
@@ -107,7 +107,7 @@ pub use runtime::{
     execution_start_inline, get_run, get_run_workflow, list_runs, next, prepare_work,
     read_run_artifact, reject, reject_node, rename_run, run_dir, runs_dir, start, start_workflow,
     status, verify_outputs, verify_work_outputs, CompletedExecution, CurrentWork, ExecutionRecord,
-    InlineStep, RunDetails, RunListItem, RunState, RuntimeError,
+    InlineStep, RunDetails, RunListItem, RunState, RuntimeError, StartContext,
 };
 pub use settings::{Settings, SettingsError};
 pub use skills::{resolve_skills, ResolvedSkill, SkillResolveError};
