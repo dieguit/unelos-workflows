@@ -1,5 +1,5 @@
 import { useDelayedFlag } from "@/hooks/use-delayed-flag"
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useBlocker, useRouter } from "@tanstack/react-router"
 import { PlusIcon } from "lucide-react"
 import { useStore } from "@tanstack/react-form"
@@ -35,6 +35,7 @@ export function TasksPage({
   api,
   fetchSkills,
   scope,
+  root,
   header: Header,
 }: {
   tasks: TaskSummary[]
@@ -44,6 +45,7 @@ export function TasksPage({
   api: TasksApi
   fetchSkills: (() => Promise<SkillSummary[]>) | null
   scope: { path: string; label: string }
+  root: string | null
   header: (props: { action?: ReactNode }) => ReactNode
 }) {
   const [query, setQuery] = useState("")
@@ -131,7 +133,7 @@ export function TasksPage({
     else if (id === null) setLoaded(true)
   }
 
-  const closeIf = (id: string) => {
+  const closeIf = useCallback((id: string) => {
     if (selected !== id) return
     ++request.current
     setSelected(undefined)
@@ -140,7 +142,7 @@ export function TasksPage({
     form.reset(emptyTask)
     originals.current = []
     setBaseline(emptyTask)
-  }
+  }, [form, selected])
   const actions = (id: string, variant?: "footer") => (
     <ListActions
       variant={variant}
@@ -187,6 +189,7 @@ export function TasksPage({
               title={draft.id || "New Task"}
               label="Instructions"
               body={editor}
+              source={{ kind: "task", root, id: selected ?? draft.id, draft: selected === null }}
               onChange={setEditor}
               onCancel={() => {
                 void (async () => {

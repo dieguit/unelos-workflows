@@ -60,6 +60,7 @@ function TasksRoute() {
       initial={task}
       fetchSkills={fetchSkills}
       scope={{ path: "tasks", label: "Project Task" }}
+      root={root}
       header={Header}
       api={{
         get: (id) => getTask(root, id),

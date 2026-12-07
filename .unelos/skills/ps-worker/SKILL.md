@@ -11,6 +11,8 @@ Make reversible choices and say why. Stop before deploys, data deletion, force-p
 
 Support claims with evidence or label them measured, inferred, or guess. Never hand the human a check you can run yourself. Use project checks, surface-driving instructions, and scratch directory from the project's docs (AGENTS.md/CLAUDE.md, README) and the run's brief.md.
 
+Visual evidence (screenshots, diffs, GIFs) goes inline in the output markdown as `![what it shows](relative/path.png)`, path relative to that .md file, saved under the run directory. Never cite an image only by path. Look at each image before citing it. Non-visual evidence (logs, traces) may be linked.
+
 Follow the Unelos task's declared outputs and outcomes exactly. Every declared output must be a nonempty file under the run directory. Do not advance the Unelos run beyond your own task.
 
 ## Project rules (unelos-app)

@@ -41,7 +41,7 @@ export function SkillsPage({
   skills,
   usedBy,
   id,
-  scope,
+  root,
   api,
   header: Header,
   navigate,
@@ -49,7 +49,7 @@ export function SkillsPage({
   skills: SkillSummary[]
   usedBy: UsedBy
   id: string | undefined
-  scope: string
+  root: string | null
   api: SkillsApi
   header: (props: { action?: ReactNode }) => ReactNode
   navigate: (o: {
@@ -61,12 +61,45 @@ export function SkillsPage({
   const [query, setQuery] = useState("")
   const search = useRef<HTMLInputElement>(null)
   const router = useRouter()
-  const { doc, error, setDoc } = useSkill(scope, api.get, id)
+  const { doc, error, setDoc } = useSkill(root ?? "global", api.get, id)
   const [saveError, setSaveError] = useState<string>()
   const [creating, setCreating] = useState(false)
-  useEffect(() => {
-    if (id) setCreating(false)
-  }, [id])
+  const [editor, setEditor] = useState<{ id: string; body: string } | null>(
+    null
+  )
+  const [previous, setPrevious] = useState({ id, doc })
+  if (previous.id !== id || previous.doc !== doc) {
+    setPrevious({ id, doc })
+    if (previous.id !== id) {
+      if (id) setCreating(false)
+      setEditor(null)
+    }
+    if (previous.doc !== doc) setSaveError(undefined)
+  }
+
+  const applySave = (
+    from: string,
+    { skill, updatedReferences }: SkillSaveResult
+  ) => {
+    setDoc(skill)
+    if (skill.name !== from) {
+      setEditor((e) => (e?.id === from ? { ...e, id: skill.name } : e))
+      void navigate({
+        search: { skill: skill.name },
+        replace: true,
+        ignoreBlocker: true,
+      })
+    }
+    void router.invalidate()
+    const n = updatedReferences.length
+    if (n > 0)
+      toast.success(
+        `Updated ${n} reference${n === 1 ? "" : "s"} to ${skill.name}`,
+        {
+          description: updatedReferences.join(", "),
+        }
+      )
+  }
   const form = useSkillForm(
     doc
       ? { ...doc, description: doc.description ?? "" }
@@ -118,19 +151,8 @@ export function SkillsPage({
         ? { ...doc, description: doc.description ?? "" }
         : { name: "", description: "", body: "" }
     )
-    setSaveError(undefined)
   }, [doc, form])
-  const newButton = (
-    <Button onClick={() => void startCreate()} disabled={visualSaving}>
-      <PlusIcon aria-hidden="true" />
-      New skill
-    </Button>
-  )
   const dirty = (!!doc || creating) && !isDefaultValue
-  const [editor, setEditor] = useState<{ id: string; body: string } | null>(
-    null
-  )
-  useEffect(() => setEditor(null), [id])
   const current = creating ? "" : id
   const editing =
     editor && (doc || creating) && editor.id === current ? editor : null
@@ -144,6 +166,12 @@ export function SkillsPage({
     setSaveError(undefined)
     setCreating(true)
   }
+  const newButton = (
+    <Button onClick={() => void startCreate()} disabled={visualSaving}>
+      <PlusIcon aria-hidden="true" />
+      New skill
+    </Button>
+  )
 
   const discardEdits = async () =>
     !editing ||
@@ -161,30 +189,6 @@ export function SkillsPage({
     enableBeforeUnload:
       dirty || (!!editing && editing.body !== doc?.body) || saving,
   })
-
-  const applySave = (
-    from: string,
-    { skill, updatedReferences }: SkillSaveResult
-  ) => {
-    setDoc(skill)
-    if (skill.name !== from) {
-      setEditor((e) => (e?.id === from ? { ...e, id: skill.name } : e))
-      void navigate({
-        search: { skill: skill.name },
-        replace: true,
-        ignoreBlocker: true,
-      })
-    }
-    void router.invalidate()
-    const n = updatedReferences.length
-    if (n > 0)
-      toast.success(
-        `Updated ${n} reference${n === 1 ? "" : "s"} to ${skill.name}`,
-        {
-          description: updatedReferences.join(", "),
-        }
-      )
-  }
 
   const actions = (name: string, variant?: "footer") => (
     <ListActions
@@ -232,6 +236,7 @@ export function SkillsPage({
               title={editing.id || "New skill"}
               label="SKILL.md"
               body={editing.body}
+              source={{ kind: "skill", root, id: editing.id || draft.name }}
               onChange={(body) => setEditor({ ...editing, body })}
               onCancel={() => {
                 void discardEdits().then((discard) => {

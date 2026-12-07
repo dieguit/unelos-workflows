@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import Markdown from "react-markdown"
-import remarkGfm from "remark-gfm"
+import { MarkdownPreview, type MarkdownSource } from "./markdown-preview"
 import {
   EditorSelection,
   EditorState,
@@ -198,6 +197,7 @@ const theme = EditorView.theme({
 
 export function MarkdownEditor({
   value,
+  source,
   onChange,
   className,
   autoFocus,
@@ -206,6 +206,7 @@ export function MarkdownEditor({
   "aria-label": ariaLabel,
 }: {
   value: string
+  source: MarkdownSource
   onChange?: (value: string) => void
   readOnly?: boolean
   className?: string
@@ -324,7 +325,7 @@ export function MarkdownEditor({
       <div ref={host} hidden={preview} className="min-h-0 flex-1" />
       {preview && (
         <div className="min-h-0 flex-1 overflow-auto p-4 text-sm leading-relaxed [&_a]:text-primary [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_code]:font-mono [&_code]:text-primary [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-6 [&_pre]:overflow-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3 [&_table]:border-collapse [&_td]:border [&_td]:px-2 [&_th]:border [&_th]:px-2 [&_ul]:list-disc [&_ul]:pl-6 [&>*+*]:mt-3">
-          <Markdown remarkPlugins={[remarkGfm]}>{value}</Markdown>
+          <MarkdownPreview value={value} source={source} />
         </div>
       )}
     </div>

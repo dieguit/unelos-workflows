@@ -16,7 +16,7 @@ pub struct TaskDocument {
     pub outcomes: Vec<String>,
 }
 
-fn paths(root: &Utf8Path, id: &str) -> Result<(Utf8PathBuf, Utf8PathBuf), String> {
+pub(crate) fn paths(root: &Utf8Path, id: &str) -> Result<(Utf8PathBuf, Utf8PathBuf), String> {
     if !crate::project::safe_id(id) {
         return Err(format!("Invalid Task ID {id:?}"));
     }

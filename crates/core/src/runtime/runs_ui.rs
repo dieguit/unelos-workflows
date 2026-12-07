@@ -115,6 +115,31 @@ pub fn delete_run(run_id: &str) -> Result<(), RuntimeError> {
 
 pub fn read_run_artifact(run_id: &str, path: &Utf8Path) -> Result<String, RuntimeError> {
     let store = RunStore::open_global()?;
+    check_artifact_file(&store, run_id, path)?;
+    std::fs::read_to_string(path).map_err(|e| path_error(path, e))
+}
+
+pub(crate) fn read_artifact_image(
+    run_id: &str,
+    path: &Utf8Path,
+    relative: &str,
+) -> Result<String, String> {
+    let store = RunStore::open_global().map_err(|e| e.to_string())?;
+    check_artifact_file(&store, run_id, path).map_err(|e| e.to_string())?;
+    let run_dir = store.run_dir(run_id);
+    let root = if path.starts_with(&run_dir) {
+        &run_dir
+    } else {
+        path.parent().ok_or("Artifact has no parent directory")?
+    };
+    crate::markdown_image::read_image(root, path, relative)
+}
+
+fn check_artifact_file(
+    store: &RunStore,
+    run_id: &str,
+    path: &Utf8Path,
+) -> Result<(), RuntimeError> {
     let state = store.run(run_id)?;
     let referenced = artifact_paths(&state).any(|reference| reference == path);
     if !referenced {
@@ -129,7 +154,7 @@ pub fn read_run_artifact(run_id: &str, path: &Utf8Path) -> Result<String, Runtim
             "artifact is not a regular file: {path}"
         )));
     }
-    std::fs::read_to_string(path).map_err(|e| path_error(path, e))
+    Ok(())
 }
 
 fn artifact_paths(state: &RunState) -> impl Iterator<Item = &Utf8Path> {

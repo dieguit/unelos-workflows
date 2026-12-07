@@ -459,6 +459,22 @@ function WorkflowEditorForm({
               title={`${worker ? workerTitle(worker) : humanize(step.id)} instructions`}
               label="Instructions"
               body={instructions}
+              source={
+                selectedTask?.source === "named" && selectedTask.id
+                  ? {
+                      kind: "task",
+                      root: global || selectedTask.id.startsWith("global/") ? null : root,
+                      id: selectedTask.id.replace(/^global\//, ""),
+                      draft: false,
+                    }
+                  : {
+                      kind: "workflow",
+                      root: global ? null : root,
+                      id: saved.id,
+                      step: step.originalId,
+                      worker: selectedWorker,
+                    }
+              }
               onChange={setInstructions}
               onCancel={() => {
                 void (async () => {

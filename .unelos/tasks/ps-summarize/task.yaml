@@ -6,7 +6,7 @@ skills:
 instructions: |
   Read every input. Write summary.md:
   - What changed for the user, in two or three sentences.
-  - Evidence: each claim with the artifact that proves it (checks, verification, findings).
+  - Evidence: each claim with the artifact that proves it (checks, verification, findings); embed key screenshots inline as `![note](relative/path.png)` instead of only naming their files.
   - Open decisions and risks.
   - Next step: the suggested follow-up, such as reviewing with ps-review or delivering through the project's PR workflow. Nothing has been committed or pushed unless an artifact says so.
 

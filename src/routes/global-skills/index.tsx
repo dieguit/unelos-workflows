@@ -45,7 +45,7 @@ function GlobalSkillsRoute() {
       skills={skills}
       usedBy={usedByFor(references?.skills, { global: true, project: project?.name })}
       id={skill}
-      scope="global"
+      root={null}
       header={Header}
       navigate={(o) => navigate(o)}
       api={{

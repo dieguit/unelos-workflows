@@ -1,5 +1,5 @@
 import { useDelayedFlag } from "@/hooks/use-delayed-flag"
-import { useRef, useState, type ReactNode } from "react"
+import { useCallback, useRef, useState, type ReactNode } from "react"
 import { useBlocker, useRouter } from "@tanstack/react-router"
 import { PlusIcon } from "lucide-react"
 import { useStore } from "@tanstack/react-form"
@@ -116,7 +116,7 @@ export function AgentsPage({
     else if (id === null) setLoaded(true)
   }
 
-  const closeIf = (id: string) => {
+  const closeIf = useCallback((id: string) => {
     if (selected !== id) return
     ++request.current
     setSelected(undefined)
@@ -124,7 +124,7 @@ export function AgentsPage({
     setLoaded(false)
     form.reset(emptyAgent)
     setBaseline(emptyAgent)
-  }
+  }, [form, selected])
   const actions = (id: string, variant?: "footer") => (
     <ListActions
       variant={variant}
@@ -157,6 +157,7 @@ export function AgentsPage({
               title={draft.id || "New Agent"}
               label="Instructions"
               body={editor}
+              source={{ kind: "agent", root, id: selected ?? draft.id, draft: selected === null }}
               onChange={setEditor}
               onCancel={() => {
                 void (async () => {

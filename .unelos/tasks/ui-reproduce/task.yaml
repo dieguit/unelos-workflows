@@ -14,7 +14,7 @@ instructions: |
   - Steps: numbered, starting from a URL (with mock mode), precise enough for
     someone else to replay.
   - Expected vs actual.
-  - Evidence: screenshot paths and browser console errors.
+  - Evidence: inline screenshots (`![note](relative/path.png)`) and browser console errors.
   - Scope: other screens sharing the component, and whether they show the bug.
 
   Choose reproduced when the bug shows. Choose not-reproduced when you followed

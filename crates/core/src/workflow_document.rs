@@ -171,15 +171,15 @@ fn source(root: &Utf8Path, id: &str) -> Result<Utf8PathBuf, String> {
         if !crate::project::safe_id(id) {
             return Err(format!("Invalid global Workflow ID {id:?}"));
         }
-        let authoring = crate::task_document::global_root()?;
-        return crate::project::bounded_path(
-            &authoring,
-            &Utf8PathBuf::from(format!("workflows/{id}.yaml")),
-            &authoring,
-            "workflow",
-        )
-        .map_err(|e| e.to_string());
+        return source_at(&crate::task_document::global_root()?, id);
     }
+    let authoring = crate::project::absolute_root(root)
+        .map_err(|e| e.to_string())?
+        .join(".unelos");
+    source_at(&authoring, id)
+}
+
+pub(crate) fn source_at(authoring: &Utf8Path, id: &str) -> Result<Utf8PathBuf, String> {
     if id.is_empty()
         || matches!(id, "." | "..")
         || id.contains(['/', '\\'])
@@ -187,13 +187,10 @@ fn source(root: &Utf8Path, id: &str) -> Result<Utf8PathBuf, String> {
     {
         return Err(format!("Invalid Workflow ID {id:?}"));
     }
-    let authoring = crate::project::absolute_root(root)
-        .map_err(|e| e.to_string())?
-        .join(".unelos");
     crate::project::bounded_path(
-        &authoring,
+        authoring,
         &Utf8PathBuf::from(format!("workflows/{id}.yaml")),
-        &authoring,
+        authoring,
         "workflow",
     )
     .map_err(|e| e.to_string())
