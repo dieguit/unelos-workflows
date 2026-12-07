@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+base64 = "0.22"
 indexmap = { version = "2", features = ["serde"] }
 camino.workspace = true
 config.workspace = true

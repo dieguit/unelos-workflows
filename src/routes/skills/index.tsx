@@ -56,7 +56,7 @@ function SkillsRoute() {
       skills={skills}
       usedBy={usedByFor(references?.skills)}
       id={skill}
-      scope={root}
+      root={root}
       header={Header}
       navigate={(o) => navigate(o)}
       api={{

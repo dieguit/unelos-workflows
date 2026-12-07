@@ -1,6 +1,7 @@
 import { useDelayedFlag } from "@/hooks/use-delayed-flag"
 import { useState } from "react"
 import { MarkdownEditor } from "@/components/markdown-editor"
+import type { MarkdownSource } from "./markdown-preview"
 import { Button } from "@/components/ui/button"
 import { Field, FieldLabel } from "@/components/ui/field"
 
@@ -9,6 +10,7 @@ export function BodyEditor({
   title,
   label,
   body,
+  source,
   onChange,
   onCancel,
   onSave,
@@ -18,6 +20,7 @@ export function BodyEditor({
   title: string
   label: string
   body: string
+  source: MarkdownSource
   onChange?: (body: string) => void
   onCancel: () => void
   onSave?: () => Promise<void>
@@ -61,6 +64,7 @@ export function BodyEditor({
           readOnly={readOnly}
           aria-label={`${title} ${label}`}
           value={body}
+          source={source}
           onChange={onChange}
           className="flex-1"
         />

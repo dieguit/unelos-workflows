@@ -142,10 +142,13 @@ const globalWorkflowStep = (id: string, kind: WorkflowStep["kind"], next: string
   task: kind === "task" ? { source: "inline", id: null, description: null, instructions: `Perform ${id}`, skills: [], outcomes: [] } : null,
   routes: next ? [{ outcome: null, target: next }] : [], workers: [], inputs: [], outputs: [],
 })
+const previewArtifact = { name: "image-report.md", path: `${home}/.config/unelos/runs/r-000001/image-report.md` }
+const previewImage = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAAcUlEQVR4nO3PMQ0AIRQEUdxQnRx0IAwPpw0D/IJq2GSSLafY1/qYx33/Ou61vr12SAB9SAB9SAB96BqQcrTqBdC9ALoXQPf5gJSjVS+A7gXQvQC6zwekHK16AXQvgO4F0H0+IOVo1QugewF0L4Du4wEbr6SFtRoniCkAAAAASUVORK5CYII="
 const inlineRun = {
   runId: "r-000001", name: "Review a fix", workflowName: "investigate-bug → gate → review-change",
   request: "", current: {
-    kind: "human-gate", nodeId: "gate-1", executionId: "task-2", inputs: [], outputs: [], workerReports: [], feedback: null,
+    kind: "human-gate", nodeId: "gate-1", executionId: "task-2",
+    inputs: mode === "markdown-images" ? [previewArtifact] : [], outputs: [], workerReports: [], feedback: null,
   },
   history: [{
     work: { kind: "human-gate", nodeId: "investigate-bug/approve", executionId: "task-1", inputs: [], outputs: [], workerReports: [], feedback: null },
@@ -371,6 +374,13 @@ export function installDevIpcMock() {
     })())
     const runId = (args as { runId?: string })?.runId
     switch (cmd) {
+      case "read_markdown_image":
+        if (["img.png", "./img.png"].includes((args as { relative: string }).relative)) return previewImage
+        throw "Mock preview image not found"
+      case "read_run_artifact":
+        if (mode === "markdown-images" && inlineRunPresent && runId === inlineRun.runId && path === previewArtifact.path)
+          return "# Image report\n\n![Artifact image](./img.png)"
+        throw "Mock run artifact not found"
       case "list_runs":
         return inlineRunPresent ? [{
           runId: inlineRun.runId, name: inlineRun.name, workflowName: inlineRun.workflowName,

@@ -4890,6 +4890,7 @@ name = "unelos-core"
 version = "0.2.1"
 dependencies = [
  "assert_fs",
+ "base64 0.22.1",
  "camino",
  "config",
  "indexmap 2.14.2",

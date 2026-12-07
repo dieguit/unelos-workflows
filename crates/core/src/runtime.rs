@@ -15,6 +15,7 @@ mod gates;
 mod rename;
 mod resume;
 mod runs_ui;
+pub(crate) use runs_ui::read_artifact_image;
 mod store;
 pub use runs_ui::{
     delete_run, get_run, get_run_workflow, list_runs, read_run_artifact, RunDetails, RunListItem,

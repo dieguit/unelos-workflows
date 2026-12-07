@@ -53,6 +53,7 @@ function GlobalTasksRoute() {
       initial={task}
       fetchSkills={listGlobalPrefixedSkills}
       scope={{ path: "global", label: "Global Task" }}
+      root={null}
       header={Header}
       api={api}
     />

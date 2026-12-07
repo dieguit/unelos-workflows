@@ -1364,6 +1364,21 @@ pub(crate) fn resolve_instructions(
     let Some(file) = file else {
         return Ok(());
     };
+    let path = instructions_path(root, source, field, file)?;
+    *text = read(&path).map_err(|error| diagnostic(source, field, error))?;
+    dependencies
+        .entry(source.to_owned())
+        .or_default()
+        .insert(path.strip_prefix(root).unwrap().to_owned());
+    Ok(())
+}
+
+pub(crate) fn instructions_path(
+    root: &Utf8Path,
+    source: &Utf8Path,
+    field: &str,
+    file: &str,
+) -> Result<Utf8PathBuf, ProjectLoadError> {
     let base = source.parent().unwrap().strip_prefix(root).unwrap();
     // Validate the user-supplied path before joining: joining an absolute path discards the base.
     if Utf8Path::new(file).is_absolute() || file.contains(['\\', ':', '\0']) {
@@ -1375,7 +1390,7 @@ pub(crate) fn resolve_instructions(
     }
     let relative = base
         .iter()
-        .chain(std::iter::once(file.as_str()))
+        .chain(std::iter::once(file))
         .collect::<Vec<_>>()
         .join("/");
     let path = bounded_path(root, Utf8Path::new(&relative), source, field)?;
@@ -1396,12 +1411,7 @@ pub(crate) fn resolve_instructions(
     ) {
         return Err(diagnostic(source, field, "instructionsFile must reference authoring, not settings, integration, documentation or runtime state"));
     }
-    *text = read(&path).map_err(|error| diagnostic(source, field, error))?;
-    dependencies
-        .entry(source.to_owned())
-        .or_default()
-        .insert(relative.to_owned());
-    Ok(())
+    Ok(path)
 }
 
 pub(crate) fn absolute_root(project_root: &Utf8Path) -> io::Result<Utf8PathBuf> {

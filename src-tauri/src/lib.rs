@@ -67,6 +67,7 @@ pub fn run() {
             runs::get_run_workflow,
             runs::delete_run,
             runs::read_run_artifact,
+            projects::read_markdown_image,
             harnesses::list_harnesses,
             model_mappings::list_model_mappings,
             model_mappings::save_model_mapping,

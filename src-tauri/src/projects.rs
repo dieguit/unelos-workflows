@@ -11,6 +11,27 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 const MAX_RECENTS: usize = 10;
 
 #[tauri::command]
+pub async fn read_markdown_image(
+    app: AppHandle,
+    root: Option<String>,
+    source: unelos_core::MarkdownSource,
+    relative: String,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = root
+            .map(|root| {
+                let root = approved_root(&load_from(&store_file(&app)?), Path::new(&root))?;
+                camino::Utf8PathBuf::from_path_buf(root)
+                    .map_err(|_| "Project path is not UTF-8".to_owned())
+            })
+            .transpose()?;
+        unelos_core::read_markdown_image(root.as_deref(), source, &relative)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 pub async fn project_references(
     app: AppHandle,
     root: String,

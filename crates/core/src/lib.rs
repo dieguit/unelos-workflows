@@ -24,6 +24,8 @@ pub use task_document::{
 
 mod agent_document;
 mod harness_build;
+mod markdown_image;
+pub use markdown_image::{read_markdown_image, MarkdownSource};
 mod mcp_document;
 mod mcp_install;
 mod uninstall;
