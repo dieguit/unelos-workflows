@@ -133,7 +133,7 @@ pub fn read_run_artifact(run_id: &str, path: &Utf8Path) -> Result<String, Runtim
 }
 
 fn artifact_paths(state: &RunState) -> impl Iterator<Item = &Utf8Path> {
-    std::iter::once(&state.current)
+    let work = std::iter::once(&state.current)
         .chain(state.history.iter().map(|h| &h.work))
         .filter_map(|work| {
             let record = match work {
@@ -150,5 +150,10 @@ fn artifact_paths(state: &RunState) -> impl Iterator<Item = &Utf8Path> {
                 .chain(record.worker_reports.iter().map(|r| &r.report))
                 .chain(record.feedback.iter().flat_map(|f| &f.artifacts))
                 .map(|reference| reference.path.as_path())
-        })
+        });
+    state
+        .start_context
+        .iter()
+        .map(|reference| reference.path.as_path())
+        .chain(work)
 }

@@ -29,7 +29,7 @@ nodes:
     type: workflow
     workflow: ps-bug-fix
     context: [triage.md]
-    next: {done: done}
+    next: {done: done, blocked: done}
   speed-up:
     type: workflow
     workflow: ps-perf-fix

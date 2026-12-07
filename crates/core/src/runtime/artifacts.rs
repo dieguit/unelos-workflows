@@ -152,16 +152,28 @@ fn bind_inputs(
     names
         .iter()
         .filter(|name| {
-            !declared.contains(name)
+            state.start_inputs.contains_key(*name)
+                || !declared.contains(name)
                 || producers.get(*name).is_some_and(|producer| {
                     state.history.iter().any(|entry| {
                         matches!(&entry.work,
-                        CurrentWork::Task(record) | CurrentWork::Parallel(record)
+                            CurrentWork::Task(record) | CurrentWork::Parallel(record)
                             if &record.node_id == producer)
                     })
                 })
         })
         .map(|name| {
+            if let Some(source) = state.start_inputs.get(name) {
+                return state
+                    .start_context
+                    .iter()
+                    .find(|reference| &reference.name == source)
+                    .map(|reference| ArtifactReference {
+                        name: name.clone(),
+                        path: reference.path.clone(),
+                    })
+                    .ok_or_else(|| invalid_binding(node, name, "start context", "no saved input"));
+            }
             let producer = producers.get(name).ok_or_else(|| {
                 invalid_binding(node, name, "producer", "no output producer was found")
             })?;
@@ -208,6 +220,18 @@ fn bind_inputs(
             Ok(binding.clone())
         })
         .collect()
+}
+
+pub(super) fn completed_outputs(state: &RunState) -> impl Iterator<Item = &ArtifactReference> {
+    state
+        .history
+        .iter()
+        .rev()
+        .filter_map(|entry| match &entry.work {
+            CurrentWork::Task(record) | CurrentWork::Parallel(record) => Some(record),
+            _ => None,
+        })
+        .flat_map(|record| &record.outputs)
 }
 
 fn invalid_binding(node: &str, artifact: &str, producer: &str, cause: &str) -> RuntimeError {

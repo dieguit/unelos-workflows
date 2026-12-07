@@ -5,7 +5,9 @@ export type ExecutionIdentity =
 
 export interface ToolArguments {
   next: Record<string, never>;
-  start: ({workflow:string;steps?:never}|{workflow?:never;steps:InlineStep[]}) & {name?:string};
+  start: ({workflow:string;steps?:never;inputs?:Record<string,string>}|{workflow?:never;steps:InlineStep[];inputs?:never}) & {
+    name?:string;request?:string;from?:string;context?:string[];
+  };
   resume: {runId:string};
   complete: {expected:ExecutionIdentity;resultText?:string;summary?:string;outcome?:string};
   approve: {expected:ExecutionIdentity};
@@ -41,5 +43,5 @@ export interface CliResult {
   workerPrompts?:WorkerPrompt[];
 }
 export type InlineStep =
-  | {workflow:string;inputs?:Record<string,string>;stopOn?:string[];gate?:never}
-  | {gate:string;workflow?:never;inputs?:never;stopOn?:never};
+  | {workflow:string;inputs?:Record<string,string>;on?:Record<string,string>;gate?:never}
+  | {gate:string;workflow?:never;inputs?:never;on?:never};

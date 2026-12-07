@@ -110,6 +110,7 @@ pub fn execution_resume(root: &Utf8Path, run_id: &str) -> Result<ExecutionPackag
     for report in record
         .inputs
         .iter()
+        .chain(state.first_context())
         .chain(&record.outputs)
         .chain(record.worker_reports.iter().map(|r| &r.report))
         .chain(feedback)
@@ -118,7 +119,7 @@ pub fn execution_resume(root: &Utf8Path, run_id: &str) -> Result<ExecutionPackag
             reports.push(read_file(&report.path)?);
         }
     }
-    for input in &record.inputs {
+    for input in record.inputs.iter().chain(state.first_context()) {
         if reports
             .iter()
             .any(|report| report.path == input.path && !report.exists)

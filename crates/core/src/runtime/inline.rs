@@ -5,19 +5,23 @@ use indexmap::IndexMap;
 use serde::Deserialize;
 
 use crate::{
-    ExecutionError, ExecutionPackage, HumanGateNode, NodeDefinition, RuntimeError, Transition,
+    ExecutionError, ExecutionPackage, HumanGateNode, NodeDefinition, StartContext, Transition,
     WorkflowDefinition, WorkflowNode,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, serde::Serialize)]
 #[serde(untagged, deny_unknown_fields, rename_all_fields = "camelCase")]
 pub enum InlineStep {
     Workflow {
         workflow: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
         inputs: IndexMap<String, String>,
-        #[serde(default)]
-        stop_on: Vec<String>,
+        #[serde(
+            default,
+            skip_serializing_if = "IndexMap::is_empty",
+            deserialize_with = "crate::definitions::strict_string_map"
+        )]
+        on: IndexMap<String, String>,
     },
     Gate {
         gate: String,
@@ -29,7 +33,7 @@ impl InlineStep {
         Self::Workflow {
             workflow: workflow.into(),
             inputs: IndexMap::new(),
-            stop_on: vec![],
+            on: IndexMap::new(),
         }
     }
 }
@@ -39,25 +43,26 @@ pub fn execution_start_inline(
     steps: &[InlineStep],
     name: Option<&str>,
     request: &str,
+    context: Option<&StartContext>,
 ) -> Result<ExecutionPackage, ExecutionError> {
-    let (definition, label) = synthesize(root, steps)?;
-    let text = serde_yaml_ng::to_string(&definition)
-        .map_err(|e| invalid(format!("cannot serialize inline workflow: {e}")))?;
-    super::execution::start_project(root, name, request, |run_id| {
-        let workflow = super::run_dir(run_id)?.join("workflow.yaml");
-        let project = crate::project::load_inline_project(root, &workflow, Some(&text))
-            .map_err(RuntimeError::from)?;
-        Ok((project, Some((label, text))))
-    })
+    super::execution::start_project(
+        root,
+        super::StartTarget::Steps(steps),
+        name,
+        request,
+        context,
+    )
 }
 
 fn invalid(message: impl Into<String>) -> ExecutionError {
     ExecutionError::protocol("invalid_steps", message)
 }
 
-fn synthesize(
+pub(super) fn synthesize(
     root: &Utf8Path,
     steps: &[InlineStep],
+    context: &[String],
+    context_inputs: &mut IndexMap<String, String>,
 ) -> Result<(WorkflowDefinition, String), ExecutionError> {
     let mut children = BTreeMap::new();
     for step in steps {
@@ -83,6 +88,8 @@ fn synthesize(
     let mut reserved: BTreeSet<_> = [
         "done",
         "stopped",
+        "next",
+        "stop",
         "workflow.yaml",
         "state.json",
         "ledger.md",
@@ -119,9 +126,19 @@ fn synthesize(
         })
         .collect();
 
+    let namespace = (1..)
+        .map(|n| format!("start-context-{n}"))
+        .find(|namespace| {
+            !used.contains(namespace)
+                && !children
+                    .values()
+                    .flat_map(|child| &child.inputs)
+                    .any(|name| name.split('/').next() == Some(namespace.as_str()))
+        })
+        .expect("finite input names");
     let mut inputs = BTreeSet::new();
     let mut available = BTreeSet::new();
-    let mut latest = BTreeMap::new();
+    let mut latest = BTreeMap::<String, String>::new();
     let mut nodes = IndexMap::new();
     let mut stopped = false;
     let mut labels = Vec::new();
@@ -132,7 +149,7 @@ fn synthesize(
             InlineStep::Workflow {
                 workflow,
                 inputs: overrides,
-                stop_on,
+                on,
             } => {
                 labels.push(workflow.as_str());
                 let child = &children[workflow];
@@ -140,7 +157,10 @@ fn synthesize(
                     if !child.inputs.contains(name) {
                         return Err(invalid(format!("step {id:?}: unknown input {name:?}")));
                     }
-                    if !available.contains(source) && !inputs.contains(source) {
+                    if !available.contains(source)
+                        && !inputs.contains(source)
+                        && !context.contains(source)
+                    {
                         return Err(invalid(format!("step {id:?}: input {name:?} has no earlier output or declared input {source:?}")));
                     }
                 }
@@ -148,38 +168,67 @@ fn synthesize(
                     .inputs
                     .iter()
                     .map(|name| {
-                        let source = overrides
-                            .get(name)
-                            .or_else(|| latest.get(name))
-                            .cloned()
-                            .unwrap_or_else(|| {
-                                inputs.insert(name.clone());
-                                name.clone()
-                            });
+                        let source = if let Some(source) = overrides.get(name) {
+                            if context.contains(source) {
+                                // Keep explicit bindings distinct from same-named unbound child inputs.
+                                let alias = format!("{namespace}/{source}");
+                                context_inputs.insert(alias.clone(), source.clone());
+                                inputs.insert(alias.clone());
+                                alias
+                            } else {
+                                source.clone()
+                            }
+                        } else if let Some(source) = latest.get(name) {
+                            source.clone()
+                        } else {
+                            inputs.insert(name.clone());
+                            name.clone()
+                        };
                         (name.clone(), source)
                     })
                     .collect();
-                let routes: IndexMap<_, _> = child
+                let ends: BTreeSet<_> = child
                     .nodes
                     .iter()
-                    .filter(|(_, node)| matches!(node, NodeDefinition::End))
-                    .map(|(outcome, _)| {
-                        let target = if stop_on.contains(outcome) {
-                            "stopped"
-                        } else {
-                            next
-                        };
-                        (outcome.clone(), target.to_owned())
-                    })
+                    .filter_map(|(end, node)| matches!(node, NodeDefinition::End).then_some(end))
                     .collect();
-                for outcome in stop_on {
-                    if !routes.contains_key(outcome) {
+                for outcome in on.keys() {
+                    if !ends.contains(outcome) {
                         return Err(invalid(format!(
-                            "step {id:?}: unknown stopOn outcome {outcome:?}"
+                            "step {id:?}: unknown ending {outcome:?} in on"
                         )));
                     }
                 }
-                stopped |= !stop_on.is_empty();
+                let mut routes = IndexMap::new();
+                for end in &ends {
+                    let target = match on.get(*end).map(String::as_str) {
+                        None if ends.len() == 1 => next,
+                        None => {
+                            return Err(invalid(format!(
+                                "step {id:?}: missing ending {end:?} in on"
+                            )))
+                        }
+                        Some("next") => next,
+                        Some("stop") => {
+                            stopped = true;
+                            "stopped"
+                        }
+                        Some(target) => match ids.iter().position(|id| id == target) {
+                            Some(later) if later > index => target,
+                            Some(_) => {
+                                return Err(invalid(format!(
+                                    "step {id:?}: target {target:?} must be a later step"
+                                )))
+                            }
+                            None => {
+                                return Err(invalid(format!(
+                                    "step {id:?}: unknown target {target:?}"
+                                )))
+                            }
+                        },
+                    };
+                    routes.insert((*end).clone(), target.to_owned());
+                }
                 for output in crate::compose::produced_artifacts(child) {
                     let scoped = format!("{id}/{output}");
                     latest.insert(

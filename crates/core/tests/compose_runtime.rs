@@ -113,8 +113,8 @@ fn run_workflow_uses_the_saved_inline_graph_or_the_named_document() {
         serde_json::to_value(get_workflow(&root, "a").unwrap()).unwrap()
     );
 
-    let steps = inline_steps("- workflow: a\n- gate: Continue?\n- workflow: a\n");
-    execution_start_inline(&root, &steps, None, "").unwrap();
+    let steps = inline_steps("- workflow: a\n  on: {done: next, abandoned: stop}\n- gate: Continue?\n- workflow: a\n  on: {done: next, abandoned: stop}\n");
+    execution_start_inline(&root, &steps, None, "", None).unwrap();
     let run_id = list_runs()
         .unwrap()
         .into_iter()
@@ -144,9 +144,9 @@ fn run_workflow_uses_the_saved_inline_graph_or_the_named_document() {
 fn inline_synthesizes_routes_and_binds_latest_outputs_across_a_gate() {
     let (_temp, root) = inline_fixture();
     let steps = inline_steps(
-        "- workflow: a\n  stopOn: [abandoned]\n- workflow: a\n- gate: Open the PR?\n- workflow: b\n  inputs: {extra.md: a/notes.md}\n",
+        "- workflow: a\n  on: {done: next, abandoned: stop}\n- workflow: a\n  on: {done: gate-1, abandoned: stop}\n- gate: Open the PR?\n- workflow: b\n  inputs: {extra.md: a/notes.md}\n",
     );
-    let first = execution_start_inline(&root, &steps, None, "").unwrap();
+    let first = execution_start_inline(&root, &steps, None, "", None).unwrap();
     let path = runs().join("r-000001/workflow.yaml");
     let saved = std::fs::read_to_string(path).unwrap();
     let definition = parse_workflow_definition("workflow.yaml", &saved).unwrap();
@@ -210,8 +210,8 @@ fn inline_synthesizes_routes_and_binds_latest_outputs_across_a_gate() {
 #[test]
 fn inline_gate_can_be_first_and_rejection_stops() {
     let (_temp, root) = inline_fixture();
-    let steps = inline_steps("- gate: Start?\n- workflow: a");
-    let gate = execution_start_inline(&root, &steps, None, "").unwrap();
+    let steps = inline_steps("- gate: Start?\n- workflow: b");
+    let gate = execution_start_inline(&root, &steps, None, "", None).unwrap();
     assert_eq!(packet(&gate)["nodeId"], "gate-1");
     let stopped = act(&root, &gate, ExecutionOperation::Reject, None);
     assert_eq!(packet(&stopped)["nodeId"], "stopped");
@@ -223,7 +223,20 @@ fn inline_validates_step_references_before_starting() {
     for (yaml, diagnostic) in [
         ("- gate: Start?", "requires at least one workflow"),
         ("- workflow: not-here", "cannot load workflow"),
-        ("- workflow: a\n  stopOn: [typo]", "unknown stopOn outcome"),
+        ("- workflow: a\n  on: {typo: stop}", "unknown ending"),
+        ("- workflow: a", "missing ending"),
+        (
+            "- workflow: a\n  on: {done: nowhere, abandoned: stop}",
+            "unknown target",
+        ),
+        (
+            "- workflow: a\n  on: {done: a, abandoned: stop}",
+            "must be a later step",
+        ),
+        (
+            "- workflow: b\n- workflow: a\n  on: {done: b, abandoned: stop}",
+            "must be a later step",
+        ),
         (
             "- workflow: b\n  inputs: {typo: summary.md}",
             "unknown input",
@@ -233,15 +246,28 @@ fn inline_validates_step_references_before_starting() {
             "no earlier output",
         ),
     ] {
-        let error = execution_start_inline(&root, &inline_steps(yaml), None, "").unwrap_err();
+        let error = execution_start_inline(&root, &inline_steps(yaml), None, "", None).unwrap_err();
+        assert_eq!(error.code(), "invalid_steps");
         assert!(error.to_string().contains(diagnostic), "{error}");
     }
-    let run =
-        execution_start_inline(&root, &[InlineStep::workflow("a")], None, "Summarize X").unwrap();
-    assert_eq!(packet(&run)["nodeId"], "a/write");
+    assert!(list_runs().unwrap().is_empty());
+    let run = execution_start_inline(
+        &root,
+        &[InlineStep::workflow("b")],
+        None,
+        "Summarize X",
+        None,
+    )
+    .unwrap();
+    assert_eq!(packet(&run)["nodeId"], "b/read");
     assert_eq!(packet(&run)["request"], "Summarize X");
+    assert!(!get_run_workflow(run.run_id.as_deref().unwrap())
+        .unwrap()
+        .steps
+        .iter()
+        .any(|step| step.id == "stopped"));
     let (_temp, root) = inline_fixture();
-    execution_start(&root, "a", None, "").unwrap();
+    execution_start(&root, "a", None, "", None).unwrap();
     let state = runs().join("r-000001/state.json");
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&state).unwrap()).unwrap();
@@ -250,9 +276,300 @@ fn inline_validates_step_references_before_starting() {
 }
 
 #[test]
+fn inline_routes_to_a_later_synthesized_id() {
+    let (_temp, root) = inline_fixture();
+    let steps = inline_steps(
+        "- workflow: a\n  on: {done: a-2, abandoned: stop}\n- gate: Skip me\n- workflow: a\n  on: {done: next, abandoned: stop}\n",
+    );
+    let first = execution_start_inline(&root, &steps, None, "", None).unwrap();
+    let second = act(&root, &first, ExecutionOperation::Complete, Some("ok"));
+    assert_eq!(packet(&second)["nodeId"], "a-2/write");
+    let stopped = act(&root, &second, ExecutionOperation::Complete, Some("quit"));
+    assert_eq!(packet(&stopped)["nodeId"], "stopped");
+}
+
+#[test]
+fn start_copies_context_and_binds_only_explicit_inputs() {
+    let (_temp, root) = inline_fixture();
+    let first = execution_start(&root, "a", None, "", None).unwrap();
+    let finished = act(&root, &first, ExecutionOperation::Complete, Some("ok"));
+    let from = finished.run_id.unwrap();
+    let context = StartContext {
+        from: Some(from.clone()),
+        context: Some(vec!["summary.md".into(), "notes.md".into()]),
+        inputs: Some(
+            [("extra.md".into(), "notes.md".into())]
+                .into_iter()
+                .collect(),
+        ),
+    };
+    let named = execution_start(&root, "b", None, "", Some(&context)).unwrap();
+    let value = packet(&named);
+    assert_eq!(
+        value["missingInputs"],
+        serde_json::json!(["summary.md", "missing.md"])
+    );
+    assert_eq!(value["inputs"][0]["name"], "extra.md");
+    assert_eq!(value["inputs"][1]["name"], "summary.md");
+    let id = named.run_id.as_deref().unwrap();
+    let state = status(&root, id).unwrap();
+    assert_eq!(state.from.as_deref(), Some(from.as_str()));
+    for copy in &state.start_context {
+        assert!(copy.path.starts_with(run_dir(id).unwrap()));
+        assert!(std::fs::read_to_string(&copy.path)
+            .unwrap()
+            .starts_with("Report "));
+    }
+    assert_eq!(value, packet(&execution_next(&root, id).unwrap()));
+
+    let steps =
+        inline_steps("- gate: Read the context\n- workflow: b\n  inputs: {extra.md: notes.md}");
+    let context = StartContext {
+        inputs: None,
+        ..context
+    };
+    let gate = execution_start_inline(&root, &steps, None, "", Some(&context)).unwrap();
+    assert_eq!(packet(&gate)["artifacts"].as_array().unwrap().len(), 2);
+    let id = gate.run_id.as_deref().unwrap();
+    let b = execution_mutate(
+        &root,
+        id,
+        ExecutionOperation::Approve,
+        &CompletionControl {
+            expected: gate.expected.unwrap(),
+            summary: None,
+            result_text: None,
+            outcome: None,
+            reason: None,
+        },
+    )
+    .unwrap();
+    let record = packet(&b);
+    assert_eq!(
+        record["missingInputs"],
+        serde_json::json!(["summary.md", "missing.md"])
+    );
+    let inputs = record["inputs"].as_array().unwrap();
+    assert_eq!(inputs.len(), 1);
+    let state = status(&root, id).unwrap();
+    assert_eq!(inputs[0]["path"], state.start_context[1].path.as_str());
+    delete_run(&from).unwrap();
+    assert_eq!(record, packet(&execution_next(&root, id).unwrap()));
+}
+
+#[test]
+fn start_rejects_invalid_predecessor_context_without_publishing() {
+    let (_temp, root) = inline_fixture();
+    let first = execution_start(&root, "a", None, "", None).unwrap();
+    let finished = act(&root, &first, ExecutionOperation::Complete, Some("ok"));
+    let from = finished.run_id;
+    for (context, message) in [
+        (
+            StartContext {
+                context: Some(vec![]),
+                ..Default::default()
+            },
+            "require from",
+        ),
+        (
+            StartContext {
+                inputs: Some(Default::default()),
+                ..Default::default()
+            },
+            "require from",
+        ),
+        (
+            StartContext {
+                from: from.clone(),
+                context: Some(vec!["unknown.md".into()]),
+                inputs: None,
+            },
+            "no artifact",
+        ),
+        (
+            StartContext {
+                from: from.clone(),
+                context: None,
+                inputs: Some(
+                    [("extra.md".into(), "notes.md".into())]
+                        .into_iter()
+                        .collect(),
+                ),
+            },
+            "not listed in context",
+        ),
+        (
+            StartContext {
+                from: from.clone(),
+                context: Some(vec!["notes.md".into()]),
+                inputs: Some(
+                    [("typo.md".into(), "notes.md".into())]
+                        .into_iter()
+                        .collect(),
+                ),
+            },
+            "unknown workflow input",
+        ),
+    ] {
+        let error = execution_start(&root, "b", None, "", Some(&context)).unwrap_err();
+        assert_eq!(error.code(), "invalid_start_context");
+        assert!(error.to_string().contains(message), "{error}");
+    }
+    std::fs::remove_file(packet(&first)["outputs"][1]["path"].as_str().unwrap()).unwrap();
+    let context = StartContext {
+        from,
+        context: Some(vec!["notes.md".into()]),
+        inputs: None,
+    };
+    let error = execution_start(&root, "b", None, "", Some(&context)).unwrap_err();
+    assert!(error.to_string().contains("unavailable"), "{error}");
+    let other = TempDir::new().unwrap();
+    let other = Utf8Path::from_path(other.path()).unwrap();
+    std::fs::create_dir_all(other.join(".unelos/workflows")).unwrap();
+    std::fs::create_dir_all(other.join(".unelos/agents/worker")).unwrap();
+    for file in [
+        ".unelos/project.yaml",
+        ".unelos/workflows/b.yaml",
+        ".unelos/agents/worker/agent.yaml",
+    ] {
+        std::fs::copy(at(&root, file), at(other, file)).unwrap();
+    }
+    let error = execution_start(other, "b", None, "", Some(&context)).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            ExecutionError::Runtime(RuntimeError::UnknownRun { .. })
+        ),
+        "{error}"
+    );
+    assert_eq!(list_runs().unwrap().len(), 1);
+}
+
+#[test]
+fn session_rebinds_only_after_its_finished_run_and_exposes_the_handoff() {
+    use serde_json::json;
+    use unelos_core::session_binding::{SessionContext, SessionService};
+    let (_temp, root) = inline_fixture();
+    std::fs::write(root.join(".unelos/workflows/a.yaml"), "name: a\nstart: write\nnodes:\n  write:\n    agent: worker\n    taskDefinition: {instructions: Write}\n    outputs: [handoff.yaml, notes.md]\n    next: approve\n  approve:\n    type: human-gate\n    next: {approved: done, rejected: write}\n  done: {type: end}\n").unwrap();
+    let service = SessionService::new(root.join("sessions-config"));
+    let context = SessionContext {
+        harness: "opencode".into(),
+        session_id: "handoff-session".into(),
+        role: "controller".into(),
+        project: root.clone(),
+    };
+    service.activate(&context, "new").unwrap();
+    let call = |tool: &str, mut args: serde_json::Value| {
+        args["unelos_context"] = json!(context);
+        service.dispatch(tool, &args, None)
+    };
+    let first = call("start", json!({"workflow":"a"})).unwrap();
+    let from = &first["runId"];
+    let handoff_path = first["packet"]["outputs"][0]["path"].as_str().unwrap();
+    let handoff = "steps:\n  - workflow: b\n    inputs: {extra.md: notes.md}\ncontext: [notes.md]\nname: Follow-up\nrequest: Review notes\n";
+    std::fs::write(handoff_path, handoff).unwrap();
+    std::fs::write(
+        first["packet"]["outputs"][1]["path"].as_str().unwrap(),
+        "notes",
+    )
+    .unwrap();
+    let gate = call(
+        "complete",
+        json!({"expected":first["expected"],"summary":"Ready"}),
+    )
+    .unwrap();
+    assert_eq!(gate["status"], "waiting");
+    assert!(gate.get("handoff").is_none());
+    assert_eq!(
+        call("start", json!({"workflow":"b","from":from}))
+            .unwrap_err()
+            .code(),
+        "invalid_entry"
+    );
+
+    let done = call("approve", json!({"expected":gate["expected"]})).unwrap();
+    assert_eq!(done["status"], "finished");
+    assert_eq!(done["handoff"]["path"], handoff_path);
+    assert!(done["handoff"].get("error").is_none());
+    assert!(done["handoff"]["arguments"].get("from").is_none());
+    for args in [
+        json!({"workflow":"b"}),
+        json!({"workflow":"b","from":"wrong"}),
+    ] {
+        assert_eq!(call("start", args).unwrap_err().code(), "invalid_entry");
+    }
+    assert_eq!(
+        call(
+            "start",
+            json!({"workflow":"b","from":from,"context":["missing"]})
+        )
+        .unwrap_err()
+        .code(),
+        "invalid_start_context"
+    );
+    let binding = service.binding(&context).unwrap().unwrap();
+    assert_eq!(binding.run_id.as_deref(), from.as_str());
+    assert!(binding.pending_start.is_none());
+    assert_eq!(call("next", json!({})).unwrap()["handoff"], done["handoff"]);
+    let mut args = done["handoff"]["arguments"].clone();
+    args["from"] = from.clone();
+    let follow_up = call("start", args.clone()).unwrap();
+    assert_ne!(follow_up["runId"], *from);
+    assert_eq!(
+        call("next", json!({})).unwrap()["runId"],
+        follow_up["runId"]
+    );
+    assert_eq!(follow_up["packet"]["nodeId"], "b/read");
+    assert_eq!(follow_up["packet"]["request"], "Review notes");
+    assert_eq!(call("start", args).unwrap_err().code(), "invalid_entry");
+}
+
+#[test]
+fn finished_package_reports_invalid_handoffs_without_failing() {
+    let (_temp, root) = inline_fixture();
+    std::fs::write(root.join(".unelos/workflows/source.yaml"), "name: source\nstart: write\nnodes:\n  write:\n    agent: worker\n    taskDefinition: {instructions: Write}\n    outputs: [handoff.yaml]\n    next: done\n  done: {type: end}\n").unwrap();
+    let source = execution_start(&root, "source", None, "", None).unwrap();
+    let done = act(&root, &source, ExecutionOperation::Complete, None);
+    assert!(done.handoff.unwrap().error.is_some());
+    let packet = packet(&source);
+    let path = packet["outputs"][0]["path"].as_str().unwrap();
+    let id = source.run_id.as_deref().unwrap();
+    for (yaml, diagnostic) in [
+        ("workflow: b\nfrom: null\n", "must not set from"),
+        ("workflow: b\nrequest: 123\n", "invalid type"),
+        ("workflow: b\ncontext: [missing.md]\n", "no artifact"),
+        ("steps:\n  - workflow: a\n", "missing ending"),
+        (
+            "steps:\n  - workflow: a\n    on: {done: stop, done: next, abandoned: stop}\n",
+            "duplicate",
+        ),
+    ] {
+        std::fs::write(path, yaml).unwrap();
+        let done = execution_next(&root, id).unwrap();
+        assert_eq!(done.status, "finished");
+        let handoff = done.handoff.unwrap();
+        assert_eq!(handoff.path.as_str(), path);
+        assert!(handoff.arguments.is_none());
+        let error = handoff.error.unwrap();
+        assert!(error.contains(diagnostic), "{error}");
+    }
+    std::fs::write(
+        path,
+        "workflow: b\ncontext: [handoff.yaml]\ninputs: {extra.md: handoff.yaml}\n",
+    )
+    .unwrap();
+    let handoff = execution_next(&root, id).unwrap().handoff.unwrap();
+    assert!(handoff.error.is_none());
+    assert_eq!(
+        handoff.arguments.unwrap()["inputs"]["extra.md"],
+        "handoff.yaml"
+    );
+}
+
+#[test]
 fn runs_parent_through_child_gate_and_back() {
     let (_temp, root) = fixture();
-    let plan = execution_start(&root, "fullstack", Some("composition"), "").unwrap();
+    let plan = execution_start(&root, "fullstack", Some("composition"), "", None).unwrap();
     let design = act(&root, &plan, ExecutionOperation::Complete, None);
     let run = runs().join("r-000001");
     assert_eq!(packet(&design)["nodeId"], "frontend/design");
@@ -291,7 +608,7 @@ fn runs_parent_through_child_gate_and_back() {
 #[test]
 fn nested_output_lands_in_scoped_folder() {
     let (_temp, root) = fixture();
-    let work = execution_start(&root, "outer", Some("nested"), "").unwrap();
+    let work = execution_start(&root, "outer", Some("nested"), "", None).unwrap();
     assert_eq!(
         packet(&work)["outputs"][0]["path"],
         at(&runs(), "r-000001/S/T/m/top.md").as_str()
@@ -303,7 +620,7 @@ fn nested_output_lands_in_scoped_folder() {
 #[test]
 fn child_edit_mid_run_is_incompatible_error() {
     let (_temp, root) = fixture();
-    let plan = execution_start(&root, "fullstack", Some("edit"), "").unwrap();
+    let plan = execution_start(&root, "fullstack", Some("edit"), "", None).unwrap();
     let design = act(&root, &plan, ExecutionOperation::Complete, None);
     act(&root, &design, ExecutionOperation::Complete, None);
     let path = root.join(".unelos/workflows/react-component.yaml");
@@ -333,7 +650,7 @@ fn standalone_child_marks_missing_input() {
         .unwrap()
         .replace("execution: main", "execution: subagent");
     std::fs::write(path, text).unwrap();
-    let work = execution_start(&root, "react-component", None, "Build a login form").unwrap();
+    let work = execution_start(&root, "react-component", None, "Build a login form", None).unwrap();
     assert_eq!(
         packet(&work)["missingInputs"],
         serde_json::json!(["brief.md"])
@@ -362,7 +679,7 @@ fn missing_input_reaches_gate_packet() {
         .unwrap()
         .replace("inputs: [design.md]", "inputs: [design.md, brief.md]");
     std::fs::write(path, text).unwrap();
-    let work = execution_start(&root, "react-component", None, "").unwrap();
+    let work = execution_start(&root, "react-component", None, "", None).unwrap();
     let gate = act(&root, &work, ExecutionOperation::Complete, None);
     assert_eq!(
         packet(&gate)["missingInputs"],
@@ -382,7 +699,7 @@ fn parent_declared_input_propagates_into_child() {
         .replace("start: plan", "start: frontend\ninputs: [brief.md]")
         .replace("brief.md: plan.md", "brief.md: brief.md");
     std::fs::write(path, text).unwrap();
-    let work = execution_start(&root, "fullstack", None, "").unwrap();
+    let work = execution_start(&root, "fullstack", None, "", None).unwrap();
     assert_eq!(packet(&work)["nodeId"], "frontend/design");
     assert_eq!(
         packet(&work)["missingInputs"],
@@ -394,7 +711,7 @@ fn parent_declared_input_propagates_into_child() {
 #[test]
 fn embedded_input_still_binds() {
     let (_temp, root) = fixture();
-    let plan = execution_start(&root, "fullstack", None, "").unwrap();
+    let plan = execution_start(&root, "fullstack", None, "", None).unwrap();
     let design = act(&root, &plan, ExecutionOperation::Complete, None);
     assert!(packet(&design).get("missingInputs").is_none());
     assert_eq!(packet(&design)["inputs"][0]["name"], "plan.md");
@@ -416,7 +733,7 @@ fn many_to_one_inputs_bind_once_for_every_consumer() {
             root.join(".unelos/workflows/parent.yaml"),
             "name: parent\nstart: produce\nnodes:\n  produce:\n    agent: worker\n    execution: main\n    taskDefinition: {instructions: Produce}\n    outputs: [x.md, y.md]\n    next: call\n  call:\n    type: workflow\n    workflow: child\n    inputs: {a.md: x.md, b.md: x.md, c.md: y.md}\n    next: done\n  done: {type: end}\n",
         ).unwrap();
-        let producer = execution_start(&root, "parent", None, "").unwrap();
+        let producer = execution_start(&root, "parent", None, "", None).unwrap();
         let consumer = act(&root, &producer, ExecutionOperation::Complete, None);
         let value = packet(&consumer);
         let inputs = value.get("inputs").or_else(|| value.get("artifacts")).unwrap();
@@ -434,7 +751,7 @@ fn many_to_one_inputs_bind_once_for_every_consumer() {
 #[test]
 fn referenced_child_cannot_be_removed_during_parent_run() {
     let (_temp, root) = fixture();
-    execution_start(&root, "fullstack", None, "").unwrap();
+    execution_start(&root, "fullstack", None, "", None).unwrap();
     let error = remove_workflow(&root, "react-component").unwrap_err();
     assert!(
         error.contains("Cannot remove Workflow \"react-component\": referenced by"),
@@ -467,7 +784,7 @@ nodes:
 "#,
     )
     .unwrap();
-    let work = execution_start(&root, "parallel", None, "").unwrap();
+    let work = execution_start(&root, "parallel", None, "", None).unwrap();
     assert_eq!(
         packet(&work)["missingInputs"],
         serde_json::json!(["brief.md"])
