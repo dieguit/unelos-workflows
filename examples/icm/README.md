@@ -1,6 +1,6 @@
 # unelos-icm
 
-Eight [Unelos](../../README.md) workflows for everyday software development. The agent that reads the code also makes the change and tests it. A second agent gets a fresh look when independent review matters.
+A set of [Unelos](../../README.md) workflows for day to day development. Everything runs in your main session except code reviews.
 
 - [Why](#why)
 - [What's inside](#whats-inside)
@@ -13,101 +13,107 @@ Eight [Unelos](../../README.md) workflows for everyday software development. The
 
 ## Why
 
-Say you want a CLI to print “No items yet” instead of showing a blank line. That's a small change until you find a script that treats empty output as a signal. The agent that found the script already knows why it matters. Why have it summarize that discovery for a planner, then have the planner explain it to an implementer?
+In [unelos-pstack](https://github.com/dieguit/unelos-pstack) I have 11 agents, in [unelos-factory](https://github.com/dieguit/unelos-factory) I have 8. For this one I wanted to see how far I could get with just one.
 
-[Are Folders Replacing AI Agents?](https://medium.com/@ichigoSan/are-folders-replacing-ai-agents-d3560d24007e) brought together two ideas that shaped this pack:
+I was reading [Are Folders Replacing AI Agents?](https://medium.com/@ichigoSan/are-folders-replacing-ai-agents-d3560d24007e) and ended up reading the [ICM paper](https://arxiv.org/abs/2603.16021) and [Anthropic's article on when to fold subagents into your main agent loop](https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop).
 
-- **Give each stage just the context it needs.** The name comes from Van Clief and McDermott's [Interpretable Context Methodology: Folder Structure as Agentic Architecture](https://arxiv.org/abs/2603.16021). Their numbered folders make the order of work, instructions and intermediate results easy to inspect. Here, Unelos routes define the order, tasks carry the instructions, and declared artifacts hold results worth keeping. You don't need a second directory tree to coordinate the work.
-- **Keep closely related work in one conversation.** Anthropic's [When to fold subagents into your main agent loop](https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop) describes how handoffs can lose context. This pack keeps assessment, implementation and testing together. Review is the exception: someone checking whether the change broke that script should look at the actual caller, not just the author's explanation.
+ICM stands for Interpretable Context Methodology. Basically you have a folder per step with instructions on what to read, what to do and where to leave the output for the next step. That's pretty much how tasks work in Unelos, so I skipped the folders.
 
-In the CLI example, the lead can implement and test the message in one task if no consumer depends on the old behavior. If it finds the script, it should stop before editing, explain the trade-off and ask for approval. That's where Unelos earns its place.
+What I wanted to try from Anthropic's article was getting rid of some of the handoffs. In the other packs, by the time an agent starts fixing a bug, another one has already gone through the code, reproduced the bug and figured out what's wrong. In most cases I'd rather have that same agent fix it.
+
+I kept a separate agent for code reviews. I don't want the same agent that wrote the code to be the one reviewing it.
 
 ## What's inside
 
-- **8 workflows**, all directly selectable. Some also call each other.
-- **2 agents**: [icm-lead](agents/icm-lead/agent.yaml) works in your session; [icm-reviewer](agents/icm-reviewer/agent.yaml) reviews independently.
-- **2 shared tasks**: [icm-implement](tasks/icm-implement/task.yaml) assesses, implements and tests; [icm-verify](tasks/icm-verify/task.yaml) checks the result. Steps used only once live in their workflow.
+- **8 workflows.** You can start any of them directly.
+- **2 agents.** [icm-lead](agents/icm-lead/agent.yaml) (that's your main session) and [icm-reviewer](agents/icm-reviewer/agent.yaml).
+- **2 shared tasks.** [icm-implement](tasks/icm-implement/task.yaml) and [icm-verify](tasks/icm-verify/task.yaml). The rest are inline.
 
-All definition IDs start with `icm-`. No extra skills, MCP servers or model aliases are required.
+Everything is prefixed with `icm-` so you can have all three packs in the same project.
 
 ## Getting started
 
-Set up [Unelos in your harness](../../README.md#setting-things-up) first. Use a build that supports implementation in main-session tasks. The single-workflow importer doesn't take a pack, so copy the three directories together.
+If you already have [Unelos set up](../../README.md#setting-things-up), there's no extra setup for models, skills or MCPs. Older versions of Unelos tell the main agent to delegate the implementation, so make sure you're up to date.
 
-From the root of the project you want to test, set `pack` to this directory in your local clone:
+1. Copy the folders into your project's `.unelos/`. The importer expects a single workflow and this folder has 8. Run this from your project and change the first line to wherever you cloned this repo:
 
-```sh
-pack=/path/to/unelos-workflows/examples/icm
-mkdir -p .unelos
-test -f .unelos/project.yaml || printf '{}\n' > .unelos/project.yaml
-cp -Rn "$pack/agents" "$pack/tasks" "$pack/workflows" .unelos/
-```
+   ```sh
+   pack=/path/to/unelos-workflows/examples/icm
+   mkdir -p .unelos
+   test -f .unelos/project.yaml || printf '{}\n' > .unelos/project.yaml
+   cp -Rn "$pack/agents" "$pack/tasks" "$pack/workflows" .unelos/
+   ```
 
-In the Unelos app, open the target project and select **Project settings → Build now**. Alternatively, for OpenCode V2 on Linux:
+2. Open the project in Unelos and run **Project settings > Build now**. Or, if you're using OpenCode V2 on Linux:
 
-```sh
-cli="$HOME/.config/unelos/bin/unelos"
-"$cli" install icm-build --opencode v2
-"$cli" inspect icm-build
-```
+   ```sh
+   cli="$HOME/.config/unelos/bin/unelos"
+   "$cli" install icm-build --opencode v2
+   "$cli" inspect icm-build
+   ```
 
-The copy installs all eight definitions. The `install` command registers the shared reviewer for OpenCode. `cp -Rn` skips existing files, so compare your local `icm-*` files before updating an older installation.
+You only need to run `install` for `icm-build`. The only subagent to build is the reviewer.
 
-**Upgrading from `examples/change`?** The old IDs won't be overwritten. Finish active runs first. After testing the new pack, retire the old definitions you installed and rebuild the harness. Check ownership before removing generic names like `review` or `fix`.
+`cp -Rn` won't overwrite your files. To update, diff your copy against this folder first. If you tried `examples/change`, finish any pending runs before removing the old definitions.
 
 ## Running the workflows
 
-Enter `/unelos` in the target project, choose a workflow by name and describe the task. For a first test without implementation, choose `icm-investigate`.
+Type `/unelos` and pick a workflow, or tell it which one you want to run:
 
 ```text
-icm-investigate  Why do the dashboard and the CSV disagree on April's total?
-icm-fix          Fix the mismatch. Both totals should exclude void invoices.
-icm-review       Review this branch against main, especially date boundaries.
+/unelos icm-investigate why is the total in the dashboard different from the CSV?
+/unelos icm-fix the dashboard is counting void invoices, the CSV is correct
+/unelos icm-review review my branch against main
+/unelos icm-build add a date filter to the invoices page
+/unelos icm-refactor the dashboard and the export have the same filters, move them to one place
 ```
 
-These are menu choices and example requests, not separate slash commands. When a gate appears, review the brief in chat. Approve the proposed scope or explain what needs to change. Rejection sends that feedback back to the decision step.
+You don't need to run `icm-investigate` before `icm-fix`, or `icm-review` before `icm-ship`. They already do that.
 
 ## The workflows
 
-| Workflow | Use it when | What you get |
+| Workflow | When to use it | What it does |
 |---|---|---|
-| [icm-build](workflows/icm-build.yaml) | You want new or changed behavior. | A local change and evidence of what passed, failed or wasn't checked. |
-| [icm-investigate](workflows/icm-investigate.yaml) | You want an explanation before deciding whether to fix anything. | `investigation.md` with reproduction steps and evidence, or an inconclusive result. |
-| [icm-fix](workflows/icm-fix.yaml) | Existing behavior is wrong. | Investigation followed by a fix and regression check. Stops if investigation is inconclusive. |
-| [icm-research](workflows/icm-research.yaml) | A decision depends on facts you don't have. | `research.md` with sources, trade-offs and a recommendation or remaining questions. |
-| [icm-design](workflows/icm-design.yaml) | You need to choose an implementation strategy. | `design.md` with constraints, a proposal and how to verify it. No implementation. |
-| [icm-refactor](workflows/icm-refactor.yaml) | You want to change structure without changing behavior. | `baseline.md` and a comparison against the same checks after editing. |
-| [icm-review](workflows/icm-review.yaml) | You want an independent assessment of a diff. | `review.md` with a clean verdict, actionable findings or an inconclusive result. |
-| [icm-ship](workflows/icm-ship.yaml) | You want to prepare a PR. | Independent review, readiness checks and a draft in `handoff.md`. Nothing is published. |
+| [icm-build](workflows/icm-build.yaml) | A new feature or a change to an existing one. | Checks what's affected, implements it and runs the tests. |
+| [icm-investigate](workflows/icm-investigate.yaml) | Something's broken and you want to know why. | Tries to reproduce it and writes what it found in `investigation.md`. No fixes. |
+| [icm-fix](workflows/icm-fix.yaml) | Same, but you want it fixed. | `icm-investigate` first, then `icm-build` with the same repro. Stops if the investigation is inconclusive. |
+| [icm-refactor](workflows/icm-refactor.yaml) | The behavior should stay the same. | Runs the checks, saves the results in `baseline.md` and runs `icm-build` with that baseline. |
+| [icm-research](workflows/icm-research.yaml) | You want to compare options. | Writes a recommendation in `research.md`, with sources and trade-offs. |
+| [icm-design](workflows/icm-design.yaml) | You want to decide how to build something. | Writes `design.md` with the approach and how to test it. No implementation. |
+| [icm-review](workflows/icm-review.yaml) | You want a code review. | Checks the diff and the callers, writes `review.md`. No fixes. |
+| [icm-ship](workflows/icm-ship.yaml) | You're about to open a PR. | Runs `icm-review`, checks what's needed for release and writes the PR description in `handoff.md`. Doesn't open the PR. |
 
-### How the pieces fit
+### How `icm-build` works
 
-`icm-fix` passes an investigation to `icm-build`. `icm-refactor` passes a baseline instead. Both use the same implementation and verification rules.
+Initially I had two tasks, one to understand what needed to be done and another one to do it. Both ran in the same session and most of the time the first one just told Unelos to run the second one. I ended up merging them.
 
-```text
-Routine change      build → done
-Risk discovered     build → decide → approval → approved build → review
-Evidence missing    decide → research or design → decide
-Review finds a bug  review → repair → recheck → done or blocked
-```
+For a small change you usually get one task and one file, `evidence.md`, with what changed and how it was tested.
 
-The lead keeps acceptance criteria in the run ledger. For routine work, `evidence.md` is the only required report. If work stops for a decision, that file explains why; it isn't proof of success. After approval, look for `approved-evidence.md` and `review.md`. An approved plan can still be wrong.
+For bigger changes it can call `icm-research`, `icm-design` or both. If it needs to break an API, migrate data, change permissions, etc., it writes what it wants to do in `brief.md` and asks you to approve it. If you don't agree, tell it what to change and it goes back with your feedback.
+
+If you had to approve it, it goes through code review. Otherwise the agent decides if it needs a review. There's only one round of fixes. If the reviewer still finds issues the workflow ends at `blocked` and you take it from there.
 
 ## Adapting it to your project
 
-- Put build commands, test data setup and project conventions in your project's instructions.
-- Add project-specific approval triggers to [icm-implement](tasks/icm-implement/task.yaml), such as changing a shared event schema. Keep the decision step in [icm-build](workflows/icm-build.yaml) consistent with them.
-- Put checks that need a fresh pair of eyes in [icm-verify](tasks/icm-verify/task.yaml). Standalone reviews use [icm-review](workflows/icm-review.yaml), so update that workflow too if the rule applies to every review.
+Edit your copy in `.unelos/`. A few things you might want to change:
+
+- **How to run and test the project:** if you already have this in `AGENTS.md` or `CLAUDE.md` leave it there. No need to repeat it in every task.
+- **What needs your approval:** `tasks/icm-implement/task.yaml` and the `decide` step in `workflows/icm-build.yaml`.
+- **Code reviews:** `tasks/icm-verify/task.yaml` for reviews during implementation, `workflows/icm-review.yaml` for `icm-review` and `icm-ship`. If it's a rule for all reviews, put it in `agents/icm-reviewer/agent.yaml`.
+
+Run **Build now** when you're done.
 
 ## Evals
 
-From the Unelos repository root, run `cargo test -p unelos-core --test icm`. It exercises routing, artifact handoffs, approval, rejection and the one-repair limit. It doesn't grade model judgment.
+I tried the two versions of `icm-build` and also gave the agent the same instructions without Unelos. On the two implementation tests, one task was faster than two. Without Unelos it was faster still.
 
-In a small pilot, combining assessment and implementation saved a step on routine changes. It wasn't consistently faster when approval was needed. On the empty-output example, one model working from instructions alone edited the CLI despite the downstream script. Both Unelos variants reached the approval gate. These are examples of the trade-off, not a general benchmark.
+One of the other tests had a note about a script that depended on the CLI output. Both workflows stopped to ask before changing it. Without Unelos, Haiku went ahead and changed it anyway. I haven't run enough cases to say how often that happens.
+
+`cargo test -p unelos-core --test icm` tests the routes, approvals and files passed between steps. It doesn't call a model.
 
 ## Limits
 
-- The model must recognize risk. Unelos enforces the gate once reached; read-only instructions aren't filesystem permissions.
-- A resumed run has the ledger and relevant files, not the full previous conversation. Record decisions that would be expensive to reconstruct.
-- `blocked` doesn't roll back edits. Inspect the working tree and latest report before continuing.
-- No workflow commits, pushes, opens a PR, merges or deploys.
+- The agent still has to realize it needs your approval. Unelos enforces the gate once it gets there.
+- Asking an agent not to edit files doesn't take away its write permissions.
+- When you resume a run you get the ledger and the relevant files, not the whole conversation.
+- `blocked` leaves any local changes in place. Nothing in this pack commits, pushes, opens a PR, merges or deploys.

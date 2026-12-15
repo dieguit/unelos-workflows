@@ -30,8 +30,7 @@ fn step(root: &Utf8Path, state: RunState, node: &str, outcome: &str) -> RunState
             "baseline.md" | "investigation.md"
         ));
     }
-    if node == "review" && task.feedback.is_some() {
-        let feedback = task.feedback.as_ref().unwrap();
+    if let ("review", Some(feedback)) = (node, &task.feedback) {
         let report = &feedback.artifacts[0];
         assert!(report.name.ends_with("evidence.md"));
         let prompt = package.worker_prompt.unwrap();
