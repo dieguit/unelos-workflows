@@ -1,0 +1,21 @@
+name: design
+description: Recommend the smallest viable design for a change without implementing it.
+start: design
+nodes:
+  design:
+    taskDefinition:
+      outcomes: [done, blocked]
+      instructions: |
+        Use brief.md from context if supplied, otherwise the user's request.
+        Inspect existing behavior and constraints without changing the project.
+        Always write a concise design.md covering the goal, relevant evidence
+        with file references, risks and unknowns. If a design is justified,
+        explain the smallest viable change, its trade-offs and how to verify
+        it, then choose done. Otherwise record the missing decision or
+        evidence and choose blocked.
+    agent: change-lead
+    execution: main
+    outputs: [design.md]
+    next: {done: done, blocked: blocked}
+  done: {type: end}
+  blocked: {type: end}

@@ -1,0 +1,32 @@
+outcomes: [verified, review, reassess, blocked]
+instructions: |
+  Before editing, inspect the request, code, callers and available checks.
+  Carry any supplied investigation or baseline into the criteria. Fix the
+  cause, not the symptom, and rerun the original reproduction. For a refactor,
+  repeat the baseline checks and compare observable behavior before passing.
+  Trace one affected value through its producers and consumers. Record the
+  acceptance criteria, most exposed existing behavior and how to test it in
+  the ledger Brief. Clarify material ambiguity. Handle routine lookups here.
+  Assess approval separately from clarification. Breaking a public interface
+  or known consumer, migrating stored data, irreversible effects, sensitive
+  data, permissions and consequential architectural commitments need a gate,
+  even if edits are reversible or no external callers are visible. The initial
+  request is not approval. Honor decisions already resolved by the workflow.
+
+  For an unresolved trigger or decision needing its own research or design,
+  write the reason in the declared report and choose reassess before editing.
+
+  Implement the smallest complete change against the agreed criteria. Check
+  the current diff before editing. If new evidence changes scope or risk,
+  stop before further edits and choose reassess. Preserve partial progress
+  and explain what changed. Never exceed an approved decision.
+  Test the requested change and the existing behavior identified at intake.
+  For a bug, demonstrate a regression test fails before the fix and passes
+  after. Inspect the diff for duplicated business rules, inconsistent callers
+  and unnecessary complexity. Keep each rule in one place. Write the declared
+  report in a few lines: criteria, changed paths, checks with commands and
+  results, skipped checks and residual risk. Include any decision a fresh
+  reviewer needs. Choose blocked if correctness cannot be established.
+  Choose verified for low-risk work with direct evidence, even across files.
+  Choose review when a specific residual risk needs independent judgment;
+  name that risk in the report. Approved changes always go to review.

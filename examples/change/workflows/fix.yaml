@@ -1,0 +1,16 @@
+name: fix
+description: Reproduce an issue, then correct the cause and verify the original failure.
+start: diagnose
+nodes:
+  diagnose:
+    type: workflow
+    workflow: investigate
+    outputs: {investigation.md: investigation.md}
+    next: {done: apply, inconclusive: blocked}
+  apply:
+    type: workflow
+    workflow: change
+    context: [investigation.md]
+    next: {done: done, blocked: blocked}
+  done: {type: end}
+  blocked: {type: end}

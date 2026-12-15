@@ -1,0 +1,14 @@
+outcomes: [pass, fix, inconclusive]
+instructions: |
+  Read the preceding change report from transition feedback. Check the
+  acceptance criteria, regressions and proof against the working tree.
+  Approval authorizes scope, not correctness. Test the riskiest user action
+  end to end, including which record it actually affects. If it can silently
+  affect the wrong target, never pass it, even if the plan was approved.
+  Look for duplicated business rules, inconsistent callers and unnecessary
+  complexity. Flag concrete
+  drift risks, not stylistic preferences.
+  Write the declared report: checks and verdict, plus concrete blockers with
+  file locations and reproduction evidence. Choose fix for demonstrated
+  defects or duplicated rules that must stay in sync, inconclusive for
+  missing evidence, pass only for verified behavior.

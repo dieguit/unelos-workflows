@@ -1,0 +1,83 @@
+name: change
+description: Implement a behavior change, escalating only for consequential decisions or independent verification.
+start: build
+nodes:
+  decide:
+    agent: change-lead
+    execution: main
+    taskDefinition:
+      outcomes: [research, design, approval, ready, blocked]
+      instructions: |
+        Update brief.md with criteria, the unresolved decision or proposed
+        approach, risks and verification. Incorporate feedback, prior work
+        and child conclusions. Preserve the user's end-to-end behavior,
+        not just each component's old implementation. Reject proposals
+        where a downstream action can silently affect the wrong target.
+        Request research only for a material evidence gap and design only
+        for competing implementation strategies that warrant a separate
+        deliverable. Never repeat a question without new evidence. If stuck,
+        choose blocked.
+        Carry approval triggers forward through clarification and child
+        workflows. Choose approval before any consequential change identified
+        at intake or discovered later. After rejection revise and seek approval again
+        or stop. Choose ready only for reversible, low-risk work.
+    outputs: [brief.md]
+    next: {research: research, design: design, approval: approve, ready: build, blocked: blocked}
+  research:
+    type: workflow
+    workflow: research
+    context: [brief.md]
+    outputs: {research.md: research.md}
+    next: {done: decide, blocked: blocked}
+  design:
+    type: workflow
+    workflow: design
+    context: [brief.md]
+    outputs: {design.md: design.md}
+    next: {done: decide, blocked: blocked}
+  approve:
+    type: human-gate
+    description: Approve the proposed scope and risks in brief.md for local implementation?
+    inputs: [brief.md]
+    next: {approved: approved-build, rejected: decide}
+  build:
+    agent: change-lead
+    execution: main
+    task: change-build
+    outputs: [evidence.md]
+    next: {verified: done, review: review, reassess: decide, blocked: blocked}
+  approved-build:
+    agent: change-lead
+    execution: main
+    task: change-build
+    inputs: [brief.md]
+    outputs: [approved-evidence.md]
+    next: {verified: review, review: review, reassess: decide, blocked: blocked}
+  review:
+    agent: change-reviewer
+    execution: subagent
+    task: change-review
+    outputs: [review.md]
+    next: {pass: done, fix: repair, inconclusive: blocked}
+  repair:
+    agent: change-lead
+    execution: main
+    inputs: [review.md]
+    taskDefinition:
+      outcomes: [fixed, blocked]
+      instructions: |
+        Confirm the findings. Make one focused repair within the agreed
+        scope and rerun affected checks. Write repair.md with the criteria,
+        fixes, changed paths and results. Choose blocked if the repair needs
+        a new decision, fails verification or cannot be justified.
+    outputs: [repair.md]
+    next: {fixed: recheck, blocked: blocked}
+  recheck:
+    agent: change-reviewer
+    execution: subagent
+    task: change-review
+    inputs: [review.md, repair.md]
+    outputs: [recheck.md]
+    next: {pass: done, fix: blocked, inconclusive: blocked}
+  done: {type: end}
+  blocked: {type: end}

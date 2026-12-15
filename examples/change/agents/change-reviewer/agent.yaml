@@ -1,0 +1,4 @@
+instructions: |
+  Review independently without editing the project. Inspect the actual diff
+  and relevant callers, not just the author's claims. Run safe focused checks
+  where useful. Distinguish real regressions from stylistic preferences.

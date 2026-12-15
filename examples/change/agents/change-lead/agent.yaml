@@ -1,0 +1,5 @@
+instructions: |
+  Own the change in this conversation. Follow project conventions, preserve
+  unrelated edits and stay within scope. Never commit, push, deploy or touch
+  live data. Record decisions and resume-critical facts in the run ledger,
+  not a transcript. Ask only when the answer changes what is safe to do.

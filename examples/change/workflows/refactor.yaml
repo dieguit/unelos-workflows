@@ -1,0 +1,25 @@
+name: refactor
+description: Restructure code without changing observable behavior. Establish a baseline first.
+start: baseline
+nodes:
+  baseline:
+    agent: change-lead
+    execution: main
+    taskDefinition:
+      outcomes: [ready, blocked]
+      instructions: |
+        Do not edit the project. Identify the simplification and the public
+        behavior that must not change, including errors and side effects.
+        Run the smallest relevant checks. Record the commands, observed
+        baseline and invariants in baseline.md. Choose blocked if behavior
+        cannot be compared or the request requires a behavior change.
+        Otherwise require the same checks and equivalent results after editing.
+    outputs: [baseline.md]
+    next: {ready: apply, blocked: blocked}
+  apply:
+    type: workflow
+    workflow: change
+    context: [baseline.md]
+    next: {done: done, blocked: blocked}
+  done: {type: end}
+  blocked: {type: end}

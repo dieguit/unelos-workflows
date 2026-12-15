@@ -1,0 +1,20 @@
+name: research
+description: Investigate a change question and recommend a decision without implementing it.
+start: research
+nodes:
+  research:
+    taskDefinition:
+      outcomes: [done, blocked]
+      instructions: |
+        Use brief.md from context if supplied, otherwise the user's request.
+        Inspect relevant sources without changing the project. Always write a
+        concise research.md with the question, findings and citations, risks
+        and unknowns. If the evidence supports a recommendation, explain it
+        and choose done. Otherwise record what would resolve the question
+        and choose blocked.
+    agent: change-lead
+    execution: main
+    outputs: [research.md]
+    next: {done: done, blocked: blocked}
+  done: {type: end}
+  blocked: {type: end}

@@ -1,0 +1,26 @@
+name: ship
+description: Assess release readiness and draft a PR handoff. Never commit, push, merge or deploy.
+start: check
+nodes:
+  check:
+    type: workflow
+    workflow: review
+    outputs: {review.md: review.md}
+    next: {clean: prepare, findings: blocked, inconclusive: blocked}
+  prepare:
+    agent: change-lead
+    execution: main
+    inputs: [review.md]
+    taskDefinition:
+      outcomes: [ready, blocked]
+      instructions: |
+        Confirm the reviewed scope still matches the diff, check project
+        release requirements and run safe local checks. Write handoff.md
+        with a PR title, summary, evidence, remaining risks and rollback
+        notes. If the diff changed or required evidence is missing, list
+        blockers and choose blocked. Otherwise choose ready for human
+        handoff. Do not edit the project, publish or run release commands.
+    outputs: [handoff.md]
+    next: {ready: ready, blocked: blocked}
+  ready: {type: end}
+  blocked: {type: end}

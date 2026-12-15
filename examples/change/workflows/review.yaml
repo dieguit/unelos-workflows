@@ -1,0 +1,22 @@
+name: review
+description: Independently review a scoped change and report actionable findings without editing it.
+start: review
+nodes:
+  review:
+    taskDefinition:
+      outcomes: [clean, findings, inconclusive]
+      instructions: |
+        Review the scoped diff and relevant callers independently. Verify
+        findings against project evidence; prioritize concrete, actionable
+        issues and include locations and reproduction or impact. Write a short,
+        durable review.md with scope, checks and verdict. Choose clean only
+        when evidence supports it, findings for demonstrated issues, or
+        inconclusive when the evidence is insufficient. Never edit the project
+        or publish anything.
+    agent: change-reviewer
+    execution: subagent
+    outputs: [review.md]
+    next: {clean: clean, findings: findings, inconclusive: inconclusive}
+  clean: {type: end}
+  findings: {type: end}
+  inconclusive: {type: end}
