@@ -1,4 +1,4 @@
-name: research
+name: icm-research
 description: Investigate a change question and recommend a decision without implementing it.
 start: research
 nodes:
@@ -12,7 +12,7 @@ nodes:
         and unknowns. If the evidence supports a recommendation, explain it
         and choose done. Otherwise record what would resolve the question
         and choose blocked.
-    agent: change-lead
+    agent: icm-lead
     execution: main
     outputs: [research.md]
     next: {done: done, blocked: blocked}

@@ -1,9 +1,9 @@
-name: change
+name: icm-build
 description: Implement a behavior change, escalating only for consequential decisions or independent verification.
 start: build
 nodes:
   decide:
-    agent: change-lead
+    agent: icm-lead
     execution: main
     taskDefinition:
       outcomes: [research, design, approval, ready, blocked]
@@ -25,13 +25,13 @@ nodes:
     next: {research: research, design: design, approval: approve, ready: build, blocked: blocked}
   research:
     type: workflow
-    workflow: research
+    workflow: icm-research
     context: [brief.md]
     outputs: {research.md: research.md}
     next: {done: decide, blocked: blocked}
   design:
     type: workflow
-    workflow: design
+    workflow: icm-design
     context: [brief.md]
     outputs: {design.md: design.md}
     next: {done: decide, blocked: blocked}
@@ -41,26 +41,26 @@ nodes:
     inputs: [brief.md]
     next: {approved: approved-build, rejected: decide}
   build:
-    agent: change-lead
+    agent: icm-lead
     execution: main
-    task: change-build
+    task: icm-implement
     outputs: [evidence.md]
     next: {verified: done, review: review, reassess: decide, blocked: blocked}
   approved-build:
-    agent: change-lead
+    agent: icm-lead
     execution: main
-    task: change-build
+    task: icm-implement
     inputs: [brief.md]
     outputs: [approved-evidence.md]
     next: {verified: review, review: review, reassess: decide, blocked: blocked}
   review:
-    agent: change-reviewer
+    agent: icm-reviewer
     execution: subagent
-    task: change-review
+    task: icm-verify
     outputs: [review.md]
     next: {pass: done, fix: repair, inconclusive: blocked}
   repair:
-    agent: change-lead
+    agent: icm-lead
     execution: main
     inputs: [review.md]
     taskDefinition:
@@ -73,9 +73,9 @@ nodes:
     outputs: [repair.md]
     next: {fixed: recheck, blocked: blocked}
   recheck:
-    agent: change-reviewer
+    agent: icm-reviewer
     execution: subagent
-    task: change-review
+    task: icm-verify
     inputs: [review.md, repair.md]
     outputs: [recheck.md]
     next: {pass: done, fix: blocked, inconclusive: blocked}

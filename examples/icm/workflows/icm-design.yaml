@@ -1,4 +1,4 @@
-name: design
+name: icm-design
 description: Recommend the smallest viable design for a change without implementing it.
 start: design
 nodes:
@@ -13,7 +13,7 @@ nodes:
         explain the smallest viable change, its trade-offs and how to verify
         it, then choose done. Otherwise record the missing decision or
         evidence and choose blocked.
-    agent: change-lead
+    agent: icm-lead
     execution: main
     outputs: [design.md]
     next: {done: done, blocked: blocked}

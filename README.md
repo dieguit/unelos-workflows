@@ -61,6 +61,8 @@ In the Workflows screen you will find a button, you can import from local files 
 
 To try importing from a URL, paste the [Superpowers Dev example URL](https://github.com/dieguit/unelos-workflows/tree/main/examples/superpowers-dev) into the import dialog.
 
+For everyday software work, [unelos-icm](examples/icm/README.md) keeps implementation in the main conversation and delegates independent review. Its eight workflows share definitions, so [install the pack together](examples/icm/README.md#getting-started) rather than importing a single workflow.
+
 Importing alone doesn't build the harness files. Saving model mappings or workflow changes does if auto-build is on. If you want to run the workflow without changing anything, or if auto-build is off, use **Project settings → Build now**. If your harness doesn't see the new agents, try reopening the session after building.
 
 Always read the skills, MCPs, etc. before importing a workflow from someone else.

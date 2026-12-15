@@ -1,4 +1,4 @@
-name: investigate
+name: icm-investigate
 description: Safely investigate a reported issue and document evidence without fixing it.
 start: investigate
 nodes:
@@ -12,7 +12,7 @@ nodes:
         if evidence cannot establish what happened, explain the gap and choose
         inconclusive. Write a short, durable investigation.md with reproduction
         steps, evidence and conclusion. Do not fix or publish anything.
-    agent: change-lead
+    agent: icm-lead
     execution: main
     outputs: [investigation.md]
     next: {reproduced: done, inconclusive: inconclusive}
