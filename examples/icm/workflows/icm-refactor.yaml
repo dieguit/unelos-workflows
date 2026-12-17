@@ -1,9 +1,9 @@
-name: refactor
+name: icm-refactor
 description: Restructure code without changing observable behavior. Establish a baseline first.
 start: baseline
 nodes:
   baseline:
-    agent: change-lead
+    agent: icm-lead
     execution: main
     taskDefinition:
       outcomes: [ready, blocked]
@@ -18,7 +18,7 @@ nodes:
     next: {ready: apply, blocked: blocked}
   apply:
     type: workflow
-    workflow: change
+    workflow: icm-build
     context: [baseline.md]
     next: {done: done, blocked: blocked}
   done: {type: end}

@@ -1,14 +1,14 @@
-name: ship
+name: icm-ship
 description: Assess release readiness and draft a PR handoff. Never commit, push, merge or deploy.
 start: check
 nodes:
   check:
     type: workflow
-    workflow: review
+    workflow: icm-review
     outputs: {review.md: review.md}
     next: {clean: prepare, findings: blocked, inconclusive: blocked}
   prepare:
-    agent: change-lead
+    agent: icm-lead
     execution: main
     inputs: [review.md]
     taskDefinition:

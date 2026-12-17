@@ -1,4 +1,4 @@
-name: review
+name: icm-review
 description: Independently review a scoped change and report actionable findings without editing it.
 start: review
 nodes:
@@ -13,7 +13,7 @@ nodes:
         when evidence supports it, findings for demonstrated issues, or
         inconclusive when the evidence is insufficient. Never edit the project
         or publish anything.
-    agent: change-reviewer
+    agent: icm-reviewer
     execution: subagent
     outputs: [review.md]
     next: {clean: clean, findings: findings, inconclusive: inconclusive}

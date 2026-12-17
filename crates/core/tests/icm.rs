@@ -30,8 +30,7 @@ fn step(root: &Utf8Path, state: RunState, node: &str, outcome: &str) -> RunState
             "baseline.md" | "investigation.md"
         ));
     }
-    if node == "review" && task.feedback.is_some() {
-        let feedback = task.feedback.as_ref().unwrap();
+    if let ("review", Some(feedback)) = (node, &task.feedback) {
         let report = &feedback.artifacts[0];
         assert!(report.name.ends_with("evidence.md"));
         let prompt = package.worker_prompt.unwrap();
@@ -48,18 +47,18 @@ fn ends(state: RunState, expected: &str) {
 }
 
 #[test]
-fn change_routes_preserve_context_and_bound_repairs() {
+fn icm_routes_preserve_context_and_bound_repairs() {
     support::isolate_config();
     let temp = TempDir::new().unwrap();
     temp.child(".unelos")
         .copy_from(
-            Utf8Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/change"),
+            Utf8Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/icm"),
             &["**/*.yaml"],
         )
         .unwrap();
     let root = Utf8Path::from_path(temp.path()).unwrap();
     std::fs::write(root.join(".unelos/project.yaml"), "{}").unwrap();
-    let start = |name| start_workflow(root, "change", Some(name)).unwrap();
+    let start = |name| start_workflow(root, "icm-build", Some(name)).unwrap();
     let run = |s, node, outcome| step(root, s, node, outcome);
 
     ends(run(start("simple"), "build", "verified"), "done");
@@ -92,15 +91,15 @@ fn change_routes_preserve_context_and_bound_repairs() {
     ends(run(s, "build", "verified"), "done");
 
     let entry = |id| start_workflow(root, id, Some(id)).unwrap();
-    let s = run(entry("fix"), "diagnose/investigate", "reproduced");
+    let s = run(entry("icm-fix"), "diagnose/investigate", "reproduced");
     ends(run(s, "apply/build", "verified"), "done");
-    let s = run(entry("refactor"), "baseline", "ready");
+    let s = run(entry("icm-refactor"), "baseline", "ready");
     ends(run(s, "apply/build", "verified"), "done");
-    ends(run(entry("review"), "review", "findings"), "findings");
-    let s = run(entry("ship"), "check/review", "clean");
+    ends(run(entry("icm-review"), "review", "findings"), "findings");
+    let s = run(entry("icm-ship"), "check/review", "clean");
     ends(run(s, "prepare", "ready"), "ready");
-    let s = start_workflow(root, "fix", Some("unexplained")).unwrap();
+    let s = start_workflow(root, "icm-fix", Some("unexplained")).unwrap();
     ends(run(s, "diagnose/investigate", "inconclusive"), "blocked");
-    let s = start_workflow(root, "ship", Some("not-ready")).unwrap();
+    let s = start_workflow(root, "icm-ship", Some("not-ready")).unwrap();
     ends(run(s, "check/review", "findings"), "blocked");
 }
