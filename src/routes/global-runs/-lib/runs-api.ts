@@ -36,6 +36,8 @@ export type RunState = {
   request: string
   current: CurrentWork
   history: CompletedExecution[]
+  /** The session that owned this run started another; still resumable. */
+  superseded?: boolean
   /** Paths currently present in this run's artifact folder. */
   existingArtifactPaths?: string[]
   startedAt?: number | null

@@ -1,7 +1,8 @@
 use super::{packet_for_snapshot, store::RunStore, CurrentWork};
 use crate::{
     read_brief, render_execution_package, ExecutionEntry, ExecutionError, ExecutionIdentity,
-    ExecutionPackage, ResumeContext, ResumeFile, RunCatalog, RunState, RunSummary, RuntimeError,
+    ExecutionPackage, ResumeContext, ResumeFile, RunCatalog, RunSession, RunState, RunSummary,
+    RuntimeError,
 };
 use camino::Utf8Path;
 use std::{collections::BTreeSet, fs, io};
@@ -80,8 +81,16 @@ fn read_file(path: &Utf8Path) -> Result<ResumeFile, ExecutionError> {
 }
 
 pub fn execution_resume(root: &Utf8Path, run_id: &str) -> Result<ExecutionPackage, ExecutionError> {
+    execution_resume_as(root, run_id, None)
+}
+
+pub(crate) fn execution_resume_as(
+    root: &Utf8Path,
+    run_id: &str,
+    session: Option<&RunSession>,
+) -> Result<ExecutionPackage, ExecutionError> {
     let store = RunStore::open(root)?;
-    let state = store.run(run_id)?;
+    let mut state = store.run(run_id)?;
     if state.is_finished() {
         return Err(ExecutionError::protocol(
             "run_finished",
@@ -138,6 +147,12 @@ pub fn execution_resume(root: &Utf8Path, run_id: &str) -> Result<ExecutionPackag
     } else {
         None
     };
+    if let Some(session) = session {
+        let snapshot = state.clone();
+        state.session = Some(session.clone());
+        state.superseded = false;
+        state = store.update_snapshot(snapshot, &state)?;
+    }
     let mut package = render_execution_package(Some(packet), vec![], brief.as_deref())?;
     package.controller_instructions.push('\n');
     package

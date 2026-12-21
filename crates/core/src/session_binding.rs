@@ -344,6 +344,122 @@ mod tests {
     }
 
     #[test]
+    fn new_start_supersedes_session_runs_and_resume_reclaims() {
+        let (_temp, service, s) = fixture();
+        let t = SessionContext {
+            session_id: "other".into(),
+            ..s.clone()
+        };
+        let untagged =
+            crate::execution_start(&s.project, "simple-plan-execute-review", None, "cli", None)
+                .unwrap()
+                .run_id
+                .unwrap();
+        let start = |context: &SessionContext| {
+            service.activate(context, "new").unwrap();
+            service.dispatch("start", &input(context), None).unwrap()["runId"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let resume = |context: &SessionContext, run: &str| {
+            service.activate(context, "resume").unwrap();
+            let mut args = input(context);
+            args["runId"] = json!(run);
+            service.dispatch("resume", &args, None).unwrap()
+        };
+        let status = |run: &str| {
+            crate::list_runs()
+                .unwrap()
+                .into_iter()
+                .find(|item| item.run_id == run)
+                .unwrap()
+                .status
+        };
+        let check = |running: &[&str], finished: &[&str]| {
+            for run in running.iter().copied().chain([untagged.as_str()]) {
+                assert_eq!(status(run), "running", "{run}");
+            }
+            for run in finished {
+                assert_eq!(status(run), "finished", "{run}");
+            }
+        };
+
+        let r1 = start(&s);
+        check(&[&r1], &[]);
+        let r2 = start(&s);
+        check(&[&r2], &[&r1]);
+        let state = crate::get_run(&r1).unwrap().state;
+        assert!(state.superseded && !state.is_finished());
+        assert_eq!(state.session.unwrap().session_id, s.session_id);
+        let r3 = start(&t);
+        check(&[&r2, &r3], &[&r1]);
+
+        service.activate(&t, "resume").unwrap();
+        let resumable: Vec<_> = crate::execution_runs(&s.project)
+            .unwrap()
+            .runs
+            .into_iter()
+            .map(|run| run.run_id)
+            .collect();
+        assert!([&r1, &r2, &r3].iter().all(|run| resumable.contains(run)));
+        let resumed = resume(&t, &r1);
+        check(&[&r1, &r2, &r3], &[]);
+        let state = crate::get_run(&r1).unwrap().state;
+        assert_eq!(
+            resumed["resumeContext"]["state"],
+            serde_json::to_value(&state).unwrap()
+        );
+        assert!(!state.superseded);
+        assert_eq!(state.session.unwrap().session_id, "other");
+
+        let r4 = start(&s);
+        check(&[&r1, &r3, &r4], &[&r2]);
+        let r5 = start(&t);
+        check(&[&r4, &r5], &[&r1, &r2, &r3]);
+
+        resume(&t, &r1);
+        let updated = crate::get_run(&r1).unwrap().state.updated_at;
+        resume(&t, &r1);
+        assert_eq!(crate::get_run(&r1).unwrap().state.updated_at, updated);
+        check(&[&r1, &r4, &r5], &[&r2, &r3]);
+
+        resume(&t, &r4);
+        let r6 = start(&t);
+        check(&[&r6], &[&r1, &r4, &r5]);
+        let bound = service.dispatch("status", &input(&s), None).unwrap();
+        assert_eq!(bound["runId"], r4.as_str());
+        assert_eq!(bound["status"], "finished");
+        assert_eq!(bound["current"]["kind"], "task");
+    }
+
+    #[test]
+    fn rejected_start_leaves_session_runs_untouched() {
+        let (_temp, service, s) = fixture();
+        service.activate(&s, "new").unwrap();
+        let first = service.dispatch("start", &input(&s), None).unwrap()["runId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let next: u64 = first[2..].parse::<u64>().unwrap() + 1;
+        service.activate(&s, "new").unwrap();
+        let mut args = input(&s);
+        args["name"] = json!(format!("r-{:06}", next + 1));
+        let owned = service.dispatch("start", &args, None).unwrap()["runId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let path = crate::run_dir(&owned).unwrap().join("state.json");
+        let before = fs::read_to_string(&path).unwrap();
+        service.activate(&s, "new").unwrap();
+        assert!(service.dispatch("start", &input(&s), None).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), before);
+        assert!(!crate::run_dir(&format!("r-{:06}", next + 1))
+            .unwrap()
+            .exists());
+    }
+
+    #[test]
     fn context_and_binding_guards_preserve_error_codes() {
         let (_temp, service, context) = fixture();
         code(

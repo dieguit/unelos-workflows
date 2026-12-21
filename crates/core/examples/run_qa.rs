@@ -312,6 +312,8 @@ mod tests {
             start_inputs: Default::default(),
             inline: false,
             project_root: ".".into(),
+            session: None,
+            superseded: false,
             naming_pending: false,
             current: CurrentWork::Task(ExecutionRecord {
                 node_id: "implement".into(),

@@ -1,4 +1,4 @@
-use super::{path_error, valid_run_name, CurrentWork, RunState, RuntimeError};
+use super::{path_error, valid_run_name, CurrentWork, RunSession, RunState, RuntimeError};
 use camino::{Utf8Path, Utf8PathBuf};
 use std::{
     fs::{self, File, OpenOptions},
@@ -217,6 +217,43 @@ impl RunStore {
         write: impl Fn(&Utf8Path, &[u8]) -> Result<(), RuntimeError>,
     ) -> Result<(), RuntimeError> {
         let active = self.run(&state.run_id)?;
+        self.write_update(active, state, write).map(drop)
+    }
+
+    /// Updates from a snapshot read under this same lock; returns the saved state.
+    pub(super) fn update_snapshot(
+        &self,
+        active: RunState,
+        state: &RunState,
+    ) -> Result<RunState, RuntimeError> {
+        self.write_update(active, state, atomic_write)
+    }
+
+    /// Every unfinished, not yet superseded run of `session`, in any project.
+    pub(super) fn session_runs(&self, session: &RunSession) -> Result<Vec<RunState>, RuntimeError> {
+        let mut runs = self.all_runs()?;
+        runs.retain(|run| {
+            run.session.as_ref() == Some(session) && !run.is_finished() && !run.superseded
+        });
+        Ok(runs)
+    }
+
+    /// Flags runs read by `session_runs` under this same lock.
+    pub(super) fn supersede(&self, runs: Vec<RunState>) -> Result<(), RuntimeError> {
+        for active in runs {
+            let mut state = active.clone();
+            state.superseded = true;
+            self.update_snapshot(active, &state)?;
+        }
+        Ok(())
+    }
+
+    fn write_update(
+        &self,
+        active: RunState,
+        state: &RunState,
+        write: impl Fn(&Utf8Path, &[u8]) -> Result<(), RuntimeError>,
+    ) -> Result<RunState, RuntimeError> {
         if state.run_id != active.run_id {
             return Err(RuntimeError::InvalidState(
                 "run update does not match selected run identity".into(),
@@ -244,14 +281,15 @@ impl RunStore {
         state.updated_at = active.updated_at;
         // Idempotent replays must not bump updatedAt or rewrite state.
         if state == active {
-            return Ok(());
+            return Ok(active);
         }
         state.updated_at = Some(now_millis());
         let bytes = serde_json::to_vec(&state).map_err(|source| RuntimeError::Json {
             path: state_path.clone(),
             source,
         })?;
-        write(&state_path, &bytes)
+        write(&state_path, &bytes)?;
+        Ok(state)
     }
 
     fn publish_with(
@@ -300,11 +338,17 @@ impl RunStore {
         let now = now_millis();
         state.started_at = Some(now);
         state.updated_at = Some(now);
-        let bytes = serde_json::to_vec(&state).map_err(|source| RuntimeError::Json {
-            path: state_path.clone(),
-            source,
-        })?;
-        write(&state_path, &bytes)
+        let result = serde_json::to_vec(&state)
+            .map_err(|source| RuntimeError::Json {
+                path: state_path.clone(),
+                source,
+            })
+            .and_then(|bytes| write(&state_path, &bytes));
+        // A directory without state.json breaks every store scan, so drop it when nothing was committed.
+        if result.is_err() && fs::symlink_metadata(&state_path).is_err() {
+            fs::remove_dir_all(&run_dir).map_err(|source| path_error(&run_dir, source))?;
+        }
+        result
     }
 }
 
@@ -661,6 +705,8 @@ mod tests {
             history: vec![],
             next_execution_sequence: 1,
             project_root: root.to_owned(),
+            session: None,
+            superseded: false,
         }
     }
 
@@ -674,6 +720,21 @@ mod tests {
         state.started_at = saved.started_at;
         state.updated_at = saved.updated_at;
         assert_eq!(saved, state);
+    }
+
+    #[test]
+    fn legacy_state_without_session_fields_is_not_rewritten() {
+        let (_temp, root) = root();
+        let store = RunStore::open(&root).unwrap();
+        store.publish(&state(&root, "legacy"), |_| Ok(())).unwrap();
+        let path = runs().join("legacy/state.json");
+        let bytes = fs::read(&path).unwrap();
+        let text = String::from_utf8(bytes.clone()).unwrap();
+        assert!(!text.contains("session") && !text.contains("superseded"));
+        let saved = store.run("legacy").unwrap();
+        assert!(saved.session.is_none() && !saved.superseded);
+        store.update(&saved).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), bytes);
     }
 
     #[test]
@@ -738,9 +799,12 @@ mod tests {
         let store = RunStore::open(&root).unwrap();
         store.publish(&state(&root, "prior"), |_| Ok(())).unwrap();
         let prior = fs::read(runs().join("prior/state.json")).unwrap();
+        let older = state(&root, "older");
+        store.publish(&older, |_| Ok(())).unwrap();
+        let older = store.run("older").unwrap();
         let result = store.publish_with(
             &state(&root, "next"),
-            |_| Ok(()),
+            |_| store.supersede(vec![older.clone()]),
             |path, bytes| {
                 if path.file_name() == Some("state.json") {
                     return Err(path_error(path, io::Error::other("injected state failure")));
@@ -750,9 +814,13 @@ mod tests {
         );
         assert!(result.is_err());
         assert_eq!(fs::read(runs().join("prior/state.json")).unwrap(), prior);
-        let unpublished = runs().join("next/state.json");
-        assert!(!unpublished.exists());
+        assert!(!runs().join("next").exists());
         assert!(!root.join(".unelos/active-run").exists());
+        drop(store);
+        let store = RunStore::open(&root).unwrap();
+        let names: Vec<_> = store.runs().unwrap().into_iter().map(|r| r.name).collect();
+        assert_eq!(names, ["older", "prior"]);
+        assert!(store.run("older").unwrap().superseded);
     }
 
     #[test]

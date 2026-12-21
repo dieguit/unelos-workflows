@@ -21,10 +21,12 @@ pub fn list_runs() -> Result<Vec<RunListItem>, RuntimeError> {
         .runs()?
         .into_iter()
         .map(|state| {
-            let (status, node_id) = match state.current {
-                CurrentWork::Task(r) | CurrentWork::Parallel(r) => ("running", r.node_id),
-                CurrentWork::HumanGate(r) => ("waiting", r.node_id),
-                CurrentWork::Finished { node_id } => ("finished", node_id),
+            let status = state.display_status();
+            let node_id = match state.current {
+                CurrentWork::Task(r) | CurrentWork::Parallel(r) | CurrentWork::HumanGate(r) => {
+                    r.node_id
+                }
+                CurrentWork::Finished { node_id } => node_id,
             };
             RunListItem {
                 run_id: state.run_id,

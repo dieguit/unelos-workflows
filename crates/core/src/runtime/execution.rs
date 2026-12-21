@@ -1,4 +1,6 @@
-use super::{artifacts, completion, gates, packet_for_state, store, CurrentWork, RunState};
+use super::{
+    artifacts, completion, gates, packet_for_state, store, CurrentWork, RunSession, RunState,
+};
 use crate::{
     parse_parallel_results, parse_worker_result, read_brief, render_execution_package,
     ArtifactReference, CompletionControl, ExecutionError, ExecutionIdentity, ExecutionOperation,
@@ -140,6 +142,7 @@ pub fn execution_start(
         name,
         request,
         context,
+        None,
     )
 }
 
@@ -189,13 +192,18 @@ impl StartArguments {
         }
     }
 
-    pub(crate) fn start(&self, root: &Utf8Path) -> Result<ExecutionPackage, ExecutionError> {
+    pub(crate) fn start(
+        &self,
+        root: &Utf8Path,
+        session: &RunSession,
+    ) -> Result<ExecutionPackage, ExecutionError> {
         start_project(
             root,
             self.target()?,
             self.name.as_deref(),
             self.request.as_deref().unwrap_or_default(),
             Some(&self.context()),
+            Some(session),
         )
     }
 }
@@ -306,6 +314,7 @@ pub(super) fn start_project(
     name: Option<&str>,
     request: &str,
     context: Option<&StartContext>,
+    session: Option<&RunSession>,
 ) -> Result<ExecutionPackage, ExecutionError> {
     let name = name.map(super::slugify_run_name).transpose()?;
     let store = store::RunStore::open(root)?;
@@ -366,8 +375,13 @@ pub(super) fn start_project(
         state.inline = true;
         state.workflow_name.clone_from(label);
     }
+    state.session = session.cloned();
     let packet = super::packet_for_snapshot(&project, &state, false)?;
     let package = render_execution_package(Some(packet), vec![], None)?;
+    let superseded = session
+        .map(|session| store.session_runs(session))
+        .transpose()?
+        .unwrap_or_default();
     store
         .publish(&state, |run| {
             if let Some((_, text)) = inline {
@@ -380,7 +394,9 @@ pub(super) fn start_project(
                 std::fs::copy(source, &reference.path)
                     .map_err(|e| super::path_error(&reference.path, e))?;
             }
-            artifacts::prepare_work_directories(&state, run)
+            artifacts::prepare_work_directories(&state, run)?;
+            // Last step, once every publish check passed, so a rejected start leaves other runs alone.
+            store.supersede(superseded)
         })
         .map_err(|error| ExecutionError::after_commit(error.into()))?;
     Ok(package)
