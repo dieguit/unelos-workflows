@@ -29,7 +29,15 @@ mod inline;
 pub use gates::{approve, reject};
 pub use inline::{execution_start_inline, InlineStep};
 pub use rename::rename_run;
+pub(crate) use resume::execution_resume_as;
 pub use resume::{execution_new, execution_resume, execution_runs};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunSession {
+    pub harness: String,
+    pub session_id: String,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,11 +64,25 @@ pub struct RunState {
     pub history: Vec<CompletedExecution>,
     pub next_execution_sequence: u64,
     pub project_root: Utf8PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<RunSession>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub superseded: bool,
 }
 
 impl RunState {
     pub fn is_finished(&self) -> bool {
         matches!(self.current, CurrentWork::Finished { .. })
+    }
+
+    /// Status shown to people: a superseded run reads as finished but stays resumable.
+    pub fn display_status(&self) -> &'static str {
+        match self.current {
+            CurrentWork::Finished { .. } => "finished",
+            _ if self.superseded => "finished",
+            CurrentWork::HumanGate(_) => "waiting",
+            CurrentWork::Task(_) | CurrentWork::Parallel(_) => "running",
+        }
     }
 
     fn first_context(&self) -> &[ArtifactReference] {
@@ -343,6 +365,8 @@ fn prepare_start_state(
         history: vec![],
         next_execution_sequence: 1,
         project_root: canonical_project_root(&project.project_root)?,
+        session: None,
+        superseded: false,
     };
     let state = artifacts::prepare_work(project, &state, node_id, None)?;
     crate::build_work_packet(project, artifacts::runtime_input(&state, project)?)?;
@@ -810,6 +834,8 @@ mod tests {
             history: vec![],
             next_execution_sequence: 1,
             project_root: "/project".into(),
+            session: None,
+            superseded: false,
         }
     }
 

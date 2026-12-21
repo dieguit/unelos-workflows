@@ -181,7 +181,7 @@ impl SessionService {
                         .as_secs(),
                 });
                 lock.write(&binding)?;
-                let result = arguments.start(&binding.project);
+                let result = arguments.start(&binding.project, &run_session(&context));
                 match result {
                     Ok(package) => serde_json::to_value(package).map_err(|_| fail("mutation_uncertain", "Start response unavailable; explicitly reconcile with /unelos resume; never retry start"))?,
                     Err(error) => {
@@ -194,10 +194,12 @@ impl SessionService {
                     }
                 }
             }
-            "resume" => {
-                serde_json::to_value(crate::execution_resume(root, required(input, "runId")?)?)
-                    .map_err(io_error)?
-            }
+            "resume" => serde_json::to_value(crate::runtime::execution_resume_as(
+                root,
+                required(input, "runId")?,
+                Some(&run_session(&context)),
+            )?)
+            .map_err(io_error)?,
             "complete" | "approve" | "reject" => {
                 let control: CompletionControl = serde_json::from_value(json!({
                     "expected":input["expected"],"resultText":input["resultText"],
@@ -263,13 +265,21 @@ impl SessionService {
     }
 }
 
+fn run_session(context: &SessionContext) -> crate::RunSession {
+    crate::RunSession {
+        harness: context.harness.clone(),
+        session_id: context.session_id.clone(),
+    }
+}
+
 fn run_summary(state: &crate::RunState, history: bool) -> Result<Value, SessionError> {
     use crate::CurrentWork;
-    let (status, kind, node) = match &state.current {
-        CurrentWork::Task(record) => ("running", "task", record.node_id.as_str()),
-        CurrentWork::Parallel(record) => ("running", "parallel", record.node_id.as_str()),
-        CurrentWork::HumanGate(record) => ("waiting", "human-gate", record.node_id.as_str()),
-        CurrentWork::Finished { node_id } => ("finished", "finished", node_id.as_str()),
+    let status = state.display_status();
+    let (kind, node) = match &state.current {
+        CurrentWork::Task(record) => ("task", record.node_id.as_str()),
+        CurrentWork::Parallel(record) => ("parallel", record.node_id.as_str()),
+        CurrentWork::HumanGate(record) => ("human-gate", record.node_id.as_str()),
+        CurrentWork::Finished { node_id } => ("finished", node_id.as_str()),
     };
     let mut value = json!({"runId":state.run_id,"name":state.name,"namingPending":state.naming_pending,
         "workflowName":state.workflow_name,"runDirectory":crate::run_dir(&state.run_id)?,

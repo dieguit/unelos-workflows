@@ -109,7 +109,7 @@ pub use runtime::{
     execution_start_inline, get_run, get_run_workflow, list_runs, next, prepare_work,
     read_run_artifact, reject, reject_node, rename_run, run_dir, runs_dir, start, start_workflow,
     status, verify_outputs, verify_work_outputs, CompletedExecution, CurrentWork, ExecutionRecord,
-    InlineStep, RunDetails, RunListItem, RunState, RuntimeError, StartContext,
+    InlineStep, RunDetails, RunListItem, RunSession, RunState, RuntimeError, StartContext,
 };
 pub use settings::{Settings, SettingsError};
 pub use skills::{resolve_skills, ResolvedSkill, SkillResolveError};

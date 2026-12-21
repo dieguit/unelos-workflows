@@ -4,11 +4,12 @@ use unelos_core::{CurrentWork, RunState};
 
 pub(crate) fn summary(state: &RunState) -> Result<Value, io::Error> {
     let run_directory = unelos_core::run_dir(&state.run_id).map_err(io::Error::other)?;
-    let (status, kind, node) = match &state.current {
-        CurrentWork::Task(record) => ("running", "task", record.node_id.as_str()),
-        CurrentWork::Parallel(record) => ("running", "parallel", record.node_id.as_str()),
-        CurrentWork::HumanGate(record) => ("waiting", "human-gate", record.node_id.as_str()),
-        CurrentWork::Finished { node_id } => ("finished", "finished", node_id.as_str()),
+    let status = state.display_status();
+    let (kind, node) = match &state.current {
+        CurrentWork::Task(record) => ("task", record.node_id.as_str()),
+        CurrentWork::Parallel(record) => ("parallel", record.node_id.as_str()),
+        CurrentWork::HumanGate(record) => ("human-gate", record.node_id.as_str()),
+        CurrentWork::Finished { node_id } => ("finished", node_id.as_str()),
     };
     Ok(json!({
         "runId": state.run_id, "name": state.name, "namingPending": state.naming_pending,

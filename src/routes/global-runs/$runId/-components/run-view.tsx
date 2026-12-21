@@ -27,8 +27,14 @@ import { ArtifactViewer } from "./artifact-viewer"
 import { DeleteRunButton } from "./delete-run-button"
 import { ExecutionPanel } from "./execution-panel"
 
-function RunStatus({ current }: { current: RunState["current"] }) {
-  if (current.kind === "finished")
+function RunStatus({
+  current,
+  superseded,
+}: {
+  current: RunState["current"]
+  superseded?: boolean
+}) {
+  if (current.kind === "finished" || superseded)
     return (
       <Badge
         variant="outline"
@@ -125,7 +131,7 @@ export function RunView({ run }: { run: RunState }) {
             </p>
           )}
         </div>
-        <RunStatus current={run.current} />
+        <RunStatus current={run.current} superseded={run.superseded} />
         <div className="flex-1" />
         <DeleteRunButton
           name={run.name}

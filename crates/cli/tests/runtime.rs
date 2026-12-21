@@ -259,6 +259,32 @@ fn lost_mutation_response_reports_uncertainty_and_does_not_retry() {
 }
 
 #[test]
+fn superseded_run_reports_finished_at_its_current_node() {
+    let temp = project_copy();
+    let root = temp.path();
+    let run_id = result(root, &["start", "implement-feature"])["runId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let path = support::config_dir()
+        .join("runs")
+        .join(&run_id)
+        .join("state.json");
+    let mut state: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    state["superseded"] = Value::Bool(true);
+    fs::write(&path, serde_json::to_vec(&state).unwrap()).unwrap();
+    let value = result(root, &["status", "--run", &run_id]);
+    assert_eq!(value["status"], "finished");
+    assert_eq!(value["current"]["kind"], "task");
+    assert_eq!(value["current"]["nodeId"], "plan");
+    assert!(result(root, &["execution", "runs"])["runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|run| run["runId"] == run_id.as_str() && run["status"] == "running"));
+}
+
+#[test]
 fn selection_start_status_next_and_node_completion() {
     let temp = project_copy();
     let root = temp.path();
